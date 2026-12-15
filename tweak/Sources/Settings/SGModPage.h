@@ -59,14 +59,25 @@
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSArray<SGModRow *> *rows;
 @property (nonatomic, copy) NSString *footer;
+// On the home page the header and quick-access grid already lead to these rows, so the section
+// only joins the list while a search is running, where every row has to be findable.
+@property (nonatomic) BOOL searchOnly;
 @end
 
 @interface SGModPage : SGPage
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Asks every row's `visible` again, after something other than a switch on the page changed what it reads.
 - (void)refreshVisibility;
-// Rows draw their symbol on a colored tile; off, the default, they show none. Mod Settings' main page has them.
+// Rows draw their symbol on a tile; off, the default, they show none. Mod Settings' main page has them.
 @property (nonatomic) BOOL tiles;
+// Mod Settings' home header (title, search, the Redesigned UI hero card and the quick-access
+// grid), drawn above the sections in place of the intro note. Set before the page is shown.
+@property (nonatomic, strong) UIView *homeHeader;
+// Asked as the page appears, so the header's switch and status chips read the stored look again
+// after a change made from a searched row or a page below.
+@property (nonatomic, copy) void (^refreshHeader)(void);
+// Filters the sections to the rows whose title or subtitle carries the text; empty shows all.
+- (void)applySearchText:(NSString *)text;
 @end
 
 // The intro of every page whose switches the hooks read at launch.

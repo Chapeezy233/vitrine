@@ -563,6 +563,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     NSArray<NSArray<SGModRow *> *> *_shown;   // each section's rows that show now (SGModRow.visible)
     UIView *_intro;
     UIView *_footer;
+    NSString *_search;
     NSTimer *_ticker;
     BOOL _live;
     NSIndexPath *_nudgeAfterScroll;   // the switch a waiting row's tap is scrolling to
@@ -586,10 +587,26 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     NSMutableArray<NSArray<SGModRow *> *> *shown = [NSMutableArray arrayWithCapacity:_sections.count];
     for (SGModSection *s in _sections) {
         NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithCapacity:s.rows.count];
-        for (SGModRow *row in s.rows) if (!row.visible || row.visible()) [rows addObject:row];
+        if (!_search.length && s.searchOnly) {
+            [shown addObject:rows];
+            continue;
+        }
+        for (SGModRow *row in s.rows) {
+            if (row.visible && !row.visible()) continue;
+            if (_search.length
+                && ![row.title localizedCaseInsensitiveContainsString:_search]
+                && ![row.subtitle localizedCaseInsensitiveContainsString:_search]) continue;
+            [rows addObject:row];
+        }
         [shown addObject:rows];
     }
     return shown;
+}
+
+- (void)applySearchText:(NSString *)text {
+    _search = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    _shown = [self rowsToShow];
+    [self.tableView reloadData];
 }
 
 // The rows that are to show now fade in where they sit and the others fade out, and whatever came in is
@@ -741,13 +758,20 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.tableView.tableHeaderView = _intro;
+    self.tableView.tableHeaderView = _homeHeader ?: _intro;
     self.tableView.tableFooterView = _footer;
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    if (_intro) SGFitNote(self.tableView, _intro, 24, 0);
+    if (_homeHeader) {
+        CGFloat width = self.tableView.bounds.size.width;
+        CGFloat height = [_homeHeader sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height;
+        if (!CGSizeEqualToSize(_homeHeader.bounds.size, CGSizeMake(width, height))) {
+            _homeHeader.frame = CGRectMake(0, 0, width, height);
+            self.tableView.tableHeaderView = _homeHeader;
+        }
+    } else if (_intro) SGFitNote(self.tableView, _intro, 24, 0);
     if (_footer) SGFitNote(self.tableView, _footer, 16, 24);
 }
 
@@ -760,6 +784,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     [super viewWillAppear:animated];
     // Reloaded whether or not anything ticks: a choice row is showing whatever was picked on the
     // page it opened, which is gone by the time this one comes back, and may bring rows or take them.
+    if (_refreshHeader) _refreshHeader();
     _shown = [self rowsToShow];
     [self.tableView reloadData];
     if (!_live) return;

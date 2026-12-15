@@ -39,10 +39,265 @@
 static const CGFloat kRowHeight = 56;
 static char kRowKey, kInsetKey;
 
-// Each part of Spotify on a tile of its own color, as Settings lists its own, so a row is found by its color.
-static SGModRow *pageRow(NSString *title, NSString *symbol, UIColor *color, UIViewController *(^page)(void)) {
-    return SGWithTile(SGPageRow(title, page), symbol, color);
+// A page row with its SF Symbol icon and a line saying what the page does.
+static SGModRow *pageRow(NSString *title, NSString *subtitle, NSString *symbol, UIViewController *(^page)(void)) {
+    SGModRow *row = SGWithTile(SGPageRow(title, page), symbol, UIColor.systemGrayColor);
+    row.subtitle = subtitle;
+    return row;
 }
+
+// The home header over Mod Settings' sections: the title and version, a search field that
+// filters the sections under it, Redesigned UI as a hero card with its switch, and a
+// quick-access grid for the four pages people open most. Every icon is an SF Symbol on a
+// monochrome tile; the accent color is kept for the switch and the status chip.
+@interface SGModHomeHeader : UIView <UITextFieldDelegate>
+@property (nonatomic, copy) void (^onSearch)(NSString *text);
+@property (nonatomic, copy) void (^onHero)(BOOL on);
+@property (nonatomic, copy) void (^onInfo)(void);
+@property (nonatomic, copy) void (^onQuick)(NSInteger index);
+- (void)refreshHeroOn:(BOOL)on;
+@end
+
+static UILabel *homeLabel(NSString *text, UIFont *font, UIColor *color) {
+    UILabel *label = [UILabel new];
+    label.text = text;
+    label.font = font;
+    label.textColor = color;
+    return label;
+}
+
+static UIView *homeCard(void) {
+    UIView *card = [UIView new];
+    card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.09].CGColor;
+    card.layer.borderWidth = 1;
+    card.layer.cornerRadius = 18;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    return card;
+}
+
+// An SF Symbol centered on a rounded tile: white on glass, or black on white for the hero.
+static UIView *homeIconTile(NSString *symbol, CGFloat side, BOOL filled) {
+    UIView *tile = [[UIView alloc] initWithFrame:CGRectMake(0, 0, side, side)];
+    tile.backgroundColor = filled ? UIColor.whiteColor : [UIColor colorWithWhite:1 alpha:0.10];
+    tile.layer.cornerRadius = side * 0.3;
+    tile.layer.cornerCurve = kCACornerCurveContinuous;
+    UIImageSymbolConfiguration *config =
+        [UIImageSymbolConfiguration configurationWithPointSize:side * 0.46 weight:UIImageSymbolWeightSemibold];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:config]];
+    icon.tintColor = filled ? UIColor.blackColor : UIColor.whiteColor;
+    icon.contentMode = UIViewContentModeCenter;
+    icon.frame = tile.bounds;
+    [tile addSubview:icon];
+    return tile;
+}
+
+@implementation SGModHomeHeader {
+    UILabel *_eyebrow, *_title, *_subtitle, *_version, *_heroTitle, *_heroSubtitle, *_quickLabel;
+    UITextField *_search;
+    UIView *_heroCard, *_heroTile;
+    UISwitch *_heroSwitch;
+    UIButton *_infoButton;
+    NSArray<UILabel *> *_chips;
+    NSArray<UIView *> *_gridCards;
+    NSArray<UILabel *> *_gridTitles, *_gridSubtitles;
+    NSArray<UIView *> *_gridTiles;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    UIColor *secondary = [UIColor colorWithWhite:1 alpha:0.55];
+    _eyebrow = homeLabel(@"VITRINE", [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy], SGGreen());
+    _title = homeLabel(@"Mod Settings", [UIFont systemFontOfSize:30 weight:UIFontWeightBold], UIColor.whiteColor);
+    _subtitle = homeLabel(@"Everything the mod changes, in one place.",
+                          [UIFont systemFontOfSize:13], secondary);
+    _version = homeLabel([NSString stringWithFormat:@"v%s", SG_VERSION],
+                         [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold],
+                         [UIColor colorWithWhite:1 alpha:0.75]);
+    _version.textAlignment = NSTextAlignmentCenter;
+    _version.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+    _version.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
+    _version.layer.borderWidth = 1;
+    _version.clipsToBounds = YES;
+
+    _search = [UITextField new];
+    _search.backgroundColor = [UIColor colorWithWhite:1 alpha:0.07];
+    _search.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.08].CGColor;
+    _search.layer.borderWidth = 1;
+    _search.layer.cornerRadius = 13;
+    _search.layer.cornerCurve = kCACornerCurveContinuous;
+    _search.textColor = UIColor.whiteColor;
+    _search.font = [UIFont systemFontOfSize:15];
+    _search.tintColor = SGGreen();
+    _search.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search settings"
+        attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:1 alpha:0.42]}];
+    _search.returnKeyType = UIReturnKeySearch;
+    _search.autocorrectionType = UITextAutocorrectionTypeNo;
+    _search.spellCheckingType = UITextSpellCheckingTypeNo;
+    _search.clearButtonMode = UITextFieldViewModeWhileEditing;
+    _search.delegate = self;
+    UIImageView *magnifier = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"magnifyingglass"
+                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]]];
+    magnifier.tintColor = [UIColor colorWithWhite:1 alpha:0.42];
+    magnifier.contentMode = UIViewContentModeCenter;
+    magnifier.frame = CGRectMake(0, 0, 38, 20);
+    _search.leftView = magnifier;
+    _search.leftViewMode = UITextFieldViewModeAlways;
+    [_search addTarget:self action:@selector(searchChanged) forControlEvents:UIControlEventEditingChanged];
+
+    _heroCard = homeCard();
+    _heroTile = homeIconTile(@"sparkles", 42, YES);
+    _heroTitle = homeLabel(@"Redesigned UI", [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], UIColor.whiteColor);
+    _heroSubtitle = homeLabel(@"Liquid Glass screens and player.",
+                              [UIFont systemFontOfSize:12], secondary);
+    _heroSubtitle.numberOfLines = 2;
+    _heroSwitch = [UISwitch new];
+    _heroSwitch.onTintColor = SGGreen();
+    _heroSwitch.accessibilityLabel = @"Redesigned UI";
+    [_heroSwitch addTarget:self action:@selector(heroToggled) forControlEvents:UIControlEventValueChanged];
+    _infoButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_infoButton setImage:[UIImage systemImageNamed:@"info.circle"
+        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular]]
+                 forState:UIControlStateNormal];
+    _infoButton.tintColor = secondary;
+    _infoButton.accessibilityLabel = @"About Redesigned UI";
+    [_infoButton addTarget:self action:@selector(infoTapped) forControlEvents:UIControlEventTouchUpInside];
+    NSMutableArray<UILabel *> *chips = [NSMutableArray array];
+    for (NSString *text in @[@"Off",
+                             [NSString stringWithFormat:@"iOS %@", UIDevice.currentDevice.systemVersion],
+                             @"Restart to apply"]) {
+        UILabel *chip = homeLabel(text, [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold],
+                                  [UIColor colorWithWhite:1 alpha:0.72]);
+        chip.textAlignment = NSTextAlignmentCenter;
+        chip.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+        chip.clipsToBounds = YES;
+        [chips addObject:chip];
+        [_heroCard addSubview:chip];
+    }
+    _chips = chips;
+    for (UIView *view in @[_heroTile, _heroTitle, _heroSubtitle, _infoButton, _heroSwitch])
+        [_heroCard addSubview:view];
+
+    _quickLabel = homeLabel(@"QUICK ACCESS", [UIFont systemFontOfSize:11 weight:UIFontWeightBold],
+                            [UIColor colorWithWhite:1 alpha:0.42]);
+    NSArray<NSString *> *titles = @[@"Appearance", @"Tab bar", @"Player", @"Lyrics"];
+    NSArray<NSString *> *subtitles = @[@"Accent, AMOLED", @"Choose your tabs",
+                                       @"Controls, gestures", @"Sources and Sing"];
+    NSArray<NSString *> *symbols = @[@"paintpalette.fill", @"rectangle.bottomthird.inset.filled",
+                                     @"play.fill", @"quote.bubble.fill"];
+    NSMutableArray<UIView *> *cards = [NSMutableArray array];
+    NSMutableArray<UILabel *> *gridTitles = [NSMutableArray array];
+    NSMutableArray<UILabel *> *gridSubtitles = [NSMutableArray array];
+    NSMutableArray<UIView *> *gridTiles = [NSMutableArray array];
+    [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger i, BOOL *stop) {
+        UIView *card = homeCard();
+        UIView *tile = homeIconTile(symbols[i], 34, NO);
+        UILabel *name = homeLabel(title, [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold], UIColor.whiteColor);
+        UILabel *note = homeLabel(subtitles[i], [UIFont systemFontOfSize:12], secondary);
+        note.numberOfLines = 2;
+        UIButton *tap = [UIButton buttonWithType:UIButtonTypeCustom];
+        tap.tag = (NSInteger)i;
+        tap.accessibilityLabel = title;
+        [tap addTarget:self action:@selector(quickTapped:) forControlEvents:UIControlEventTouchUpInside];
+        for (UIView *view in @[tile, name, note, tap]) [card addSubview:view];
+        [cards addObject:card];
+        [gridTitles addObject:name];
+        [gridSubtitles addObject:note];
+        [gridTiles addObject:tile];
+        [self addSubview:card];
+    }];
+    _gridCards = cards;
+    _gridTitles = gridTitles;
+    _gridSubtitles = gridSubtitles;
+    _gridTiles = gridTiles;
+
+    for (UIView *view in @[_eyebrow, _title, _subtitle, _version, _search, _heroCard, _quickLabel])
+        [self addSubview:view];
+    return self;
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    return CGSizeMake(size.width, 528);
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat x = 16, width = self.bounds.size.width - 32;
+    [_version sizeToFit];
+    CGFloat versionWidth = _version.bounds.size.width + 18;
+    _version.frame = CGRectMake(x + width - versionWidth, 10, versionWidth, 24);
+    _version.layer.cornerRadius = 12;
+    _eyebrow.frame = CGRectMake(x, 10, width - versionWidth - 8, 14);
+    _title.frame = CGRectMake(x, 26, width, 36);
+    _subtitle.frame = CGRectMake(x, 64, width, 18);
+    _search.frame = CGRectMake(x, 94, width, 44);
+
+    _heroCard.frame = CGRectMake(x, 150, width, 112);
+    _heroTile.frame = CGRectMake(16, 16, 42, 42);
+    CGFloat switchWidth = 51;
+    _heroSwitch.frame = CGRectMake(width - 16 - switchWidth, 20, switchWidth, 31);
+    _infoButton.frame = CGRectMake(width - 16 - switchWidth - 38, 20, 30, 31);
+    CGFloat textWidth = width - 70 - switchWidth - 54;
+    _heroTitle.frame = CGRectMake(70, 18, textWidth, 22);
+    _heroSubtitle.frame = CGRectMake(70, 42, textWidth, 32);
+    CGFloat chipX = 16;
+    for (UILabel *chip in _chips) {
+        [chip sizeToFit];
+        CGFloat chipWidth = chip.bounds.size.width + 16;
+        chip.frame = CGRectMake(chipX, 112 - 16 - 24, chipWidth, 24);
+        chip.layer.cornerRadius = 12;
+        chipX += chipWidth + 6;
+    }
+
+    _quickLabel.frame = CGRectMake(x, 280, width, 16);
+    CGFloat cardWidth = (width - 10) / 2, cardHeight = 104;
+    [_gridCards enumerateObjectsUsingBlock:^(UIView *card, NSUInteger i, BOOL *stop) {
+        CGFloat cardX = x + (i % 2) * (cardWidth + 10);
+        CGFloat cardY = 304 + (i / 2) * (cardHeight + 10);
+        card.frame = CGRectMake(cardX, cardY, cardWidth, cardHeight);
+        self->_gridTiles[i].frame = CGRectMake(14, 14, 34, 34);
+        self->_gridTitles[i].frame = CGRectMake(14, 58, cardWidth - 28, 20);
+        self->_gridSubtitles[i].frame = CGRectMake(14, 79, cardWidth - 28, 16);
+        card.subviews.lastObject.frame = card.bounds;
+    }];
+}
+
+- (void)refreshHeroOn:(BOOL)on {
+    _heroSwitch.on = on;
+    UILabel *chip = _chips.firstObject;
+    chip.text = on ? @"On" : @"Off";
+    chip.textColor = on ? SGGreen() : [UIColor colorWithWhite:1 alpha:0.72];
+    chip.backgroundColor = on ? [SGGreen() colorWithAlphaComponent:0.16]
+                              : [UIColor colorWithWhite:1 alpha:0.08];
+    [self setNeedsLayout];
+}
+
+- (void)heroToggled {
+    [self refreshHeroOn:_heroSwitch.isOn];
+    if (_onHero) _onHero(_heroSwitch.isOn);
+}
+
+- (void)infoTapped {
+    if (_onInfo) _onInfo();
+}
+
+- (void)quickTapped:(UIButton *)button {
+    if (_onQuick) _onQuick(button.tag);
+}
+
+- (void)searchChanged {
+    if (_onSearch) _onSearch(_search.text ?: @"");
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)field {
+    [field resignFirstResponder];
+    return YES;
+}
+
+@end
+
+
 
 static UIViewController *modSettingsPage(void) {
     // Opening the page is the only thing that asks; the cache keeps it to once every six hours.
@@ -61,70 +316,123 @@ static UIViewController *modSettingsPage(void) {
     BOOL (^redesigned)(void) = ^BOOL { return SGRedesignedUIStored(); };
     BOOL (^native)(void) = ^BOOL { return !SGRedesignedUIStored(); };
 
-    // The tile colors are the system palette's, in dark mode except where SGColorRGB gives a lighter or deeper shade.
-    [sections addObject:SGNotedSection(nil, @[
+    // The header's hero card and quick-access grid lead to these, so the section itself only
+    // shows while searching, where every row has to be findable by name.
+    SGModSection *look = SGNotedSection(@"Look", @[
         SGRedesignedUIRow(),
-        pageRow(@"Appearance", @"paintpalette.fill", UIColor.systemPurpleColor, ^UIViewController *{ return SGAppearancePage(); }),
-        pageRow(@"Tab bar", @"rectangle.bottomthird.inset.filled", UIColor.systemGrayColor, ^UIViewController *{ return SGNavbarPage(); }),
-    ], SGRestartNote)];
+        pageRow(@"Appearance", @"Accent, AMOLED, font and icon", @"paintpalette.fill",
+                ^UIViewController *{ return SGAppearancePage(); }),
+        pageRow(@"Tab bar", @"Choose and order your tabs", @"rectangle.bottomthird.inset.filled",
+                ^UIViewController *{ return SGNavbarPage(); }),
+        pageRow(@"Player", @"Controls, artwork and gestures", @"play.fill",
+                ^UIViewController *{ return SGPlayerSettingsPage(); }),
+        pageRow(@"Lyrics", @"Sources, translation and Sing", @"quote.bubble.fill",
+                ^UIViewController *{ return SGLyricsSettingsPage(); }),
+    ], SGRestartNote);
+    look.searchOnly = YES;
+    [sections addObject:look];
 
     // Home & Library holds only the native look's switches; the redesign has its album and artist pages instead.
-    SGModRow *albums = pageRow(@"Albums", @"square.stack.fill", SGColorRGB(0x34C759), ^UIViewController *{ return SGRAlbumSettingsPage(); });
+    SGModRow *albums = pageRow(@"Albums", @"Album pages in the redesign", @"square.stack.fill",
+                               ^UIViewController *{ return SGRAlbumSettingsPage(); });
     albums.visible = redesigned;
-    SGModRow *artists = pageRow(@"Artists", @"music.mic", SGColorRGB(0x30B0C7), ^UIViewController *{ return SGRArtistSettingsPage(); });
+    SGModRow *artists = pageRow(@"Artists", @"Artist pages in the redesign", @"music.mic",
+                                ^UIViewController *{ return SGRArtistSettingsPage(); });
     artists.visible = redesigned;
-    SGModRow *home = pageRow(@"Home & Library", @"house.fill", UIColor.systemBrownColor, ^UIViewController *{ return SGHomeSettingsPage(); });
+    SGModRow *home = pageRow(@"Home & Library", @"Home and library in the native look", @"house.fill",
+                             ^UIViewController *{ return SGHomeSettingsPage(); });
     home.visible = native;
-    SGModRow *redesignedHome = pageRow(@"Home", @"house.fill", UIColor.systemBrownColor, ^UIViewController *{ return SGRHomeSettingsPage(); });
+    SGModRow *redesignedHome = pageRow(@"Home", @"Home in the redesign", @"house.fill",
+                                       ^UIViewController *{ return SGRHomeSettingsPage(); });
     redesignedHome.visible = redesigned;
-    [sections addObject:SGSection(nil, @[
-        redesignedHome,
-        home,
-        pageRow(@"Player", @"play.fill", UIColor.systemPinkColor, ^UIViewController *{ return SGPlayerSettingsPage(); }),
-        pageRow(@"Lyrics", @"quote.bubble.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGLyricsSettingsPage(); }),
-        albums,
-        artists,
-    ])];
+    [sections addObject:SGSection(@"Screens", @[redesignedHome, home, albums, artists])];
 
     // Sing and the audio effects work on the sound, so both looks have them; Audio effects says how many are on.
-    SGModRow *sing = pageRow(@"Karaoke", @"mic.fill", SGColorRGB(0x8C42B3), ^UIViewController *{ return SGSingSettingsPage(); });
-    SGModRow *audioEffects = pageRow(@"Audio effects", @"slider.vertical.3", UIColor.systemRedColor, ^UIViewController *{ return SGDSPSettingsPage(); });
+    SGModRow *sing = pageRow(@"Karaoke", @"Vocals turned down while a song plays", @"mic.fill",
+                             ^UIViewController *{ return SGSingSettingsPage(); });
+    SGModRow *audioEffects = pageRow(@"Audio effects", @"EQ, speed and pitch", @"slider.vertical.3",
+                                     ^UIViewController *{ return SGDSPSettingsPage(); });
     audioEffects.value = ^NSString *{ return SGDSPSummary(); };
     // Spatial voice is Sing's too, and shows where the iPhone reads headphone motion, as on Sing's page.
-    SGModRow *spatial = pageRow(@"Spatial voice", @"person.wave.2.fill", SGColorRGB(0x5856D6), ^UIViewController *{ return SGSpatialVoiceSettingsPage(); });
+    SGModRow *spatial = pageRow(@"Spatial voice", @"Vocals held in front as your head turns", @"person.wave.2.fill",
+                                ^UIViewController *{ return SGSpatialVoiceSettingsPage(); });
     spatial.visible = ^BOOL { return SGSingSpatialAvailable(); };
     // AutoMix sets Spotify's own Automix and Crossfade, which its player does under either look.
-    SGModRow *autoMix = pageRow(@"AutoMix", @"arrow.triangle.merge", SGColorRGB(0xF05D6C), ^UIViewController *{ return SGAutoMixSettingsPage(); });
+    SGModRow *autoMix = pageRow(@"AutoMix", @"Crossfade between songs", @"arrow.triangle.merge",
+                                ^UIViewController *{ return SGAutoMixSettingsPage(); });
     autoMix.value = ^NSString *{ return SGAutoMixSummary(); };
     NSMutableArray<SGModRow *> *features = [NSMutableArray arrayWithObjects:sing, spatial, audioEffects, autoMix, nil];
     // The Live Activity works under both looks, where ActivityKit's card does.
     if (@available(iOS 17.0, *)) {
-        SGModRow *liveActivity = pageRow(@"Live Activity", @"iphone", UIColor.systemOrangeColor, ^UIViewController *{ return SGLiveActivitySettingsPage(); });
+        SGModRow *liveActivity = pageRow(@"Live Activity", @"Player on the lock screen", @"iphone",
+                                         ^UIViewController *{ return SGLiveActivitySettingsPage(); });
         [features addObject:liveActivity];
     }
     [features addObjectsFromArray:@[
-        pageRow(@"AirPods gestures", @"airpods", UIColor.systemCyanColor, ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
-        pageRow(@"Listening stats", @"chart.bar.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGListeningStatsPage(); }),
+        pageRow(@"AirPods gestures", @"Nod and shake to control playback", @"airpods",
+                ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
+        pageRow(@"Listening stats", @"Top songs, artists and albums", @"chart.bar.fill",
+                ^UIViewController *{ return SGListeningStatsPage(); }),
     ]];
-    [sections addObject:SGSection(nil, features)];
+    [sections addObject:SGSection(@"Features", features)];
 
-    SGModRow *mod = pageRow(@"Mod", @"info.circle", SGColorRGB(0x7D7D81), ^UIViewController *{ return SGAboutPage(); });
+    SGModRow *mod = pageRow(@"Mod", @"Updates, backup and links", @"info.circle",
+                            ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
     [sections addObjectsFromArray:@[
-        SGSection(nil, @[
-            pageRow(@"Lock screen", @"lock.iphone", SGColorRGB(0x32ADE6), ^UIViewController *{ return SGLockScreenWidgetPage(); }),
+        SGSection(@"System", @[
+            pageRow(@"Lock screen", @"Widgets and lock screen lyrics", @"lock.iphone",
+                    ^UIViewController *{ return SGLockScreenWidgetPage(); }),
             // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
-            pageRow(@"Vibrations", @"waveform", UIColor.systemGreenColor, ^UIViewController *{ return SGVibrationsSettingsPage(); }),
-            pageRow(@"Ads & privacy", @"hand.raised.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGAdsSettingsPage(); }),
+            pageRow(@"Vibrations", @"Haptics that follow the music", @"waveform",
+                    ^UIViewController *{ return SGVibrationsSettingsPage(); }),
+            pageRow(@"Ads & privacy", @"Ads, upsells and tracking", @"hand.raised.fill",
+                    ^UIViewController *{ return SGAdsSettingsPage(); }),
         ]),
-        SGSection(nil, @[
-            pageRow(@"Labs", @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),
-            pageRow(@"All flags", @"flag.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGAllFlagsPage(); }),
+        SGSection(@"Advanced", @[
+            pageRow(@"Labs", @"Unfinished tweaks", @"testtube.2",
+                    ^UIViewController *{ return SGLabsPage(); }),
+            pageRow(@"All flags", @"Every Spotify flag, searchable", @"flag.fill",
+                    ^UIViewController *{ return SGAllFlagsPage(); }),
         ]),
         SGSection(nil, @[mod]),
     ]];
     SGModPage *page = [[SGModPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];
     page.tiles = YES;
+
+    // The header drives the same rows the Look section carries: the hero switch stores and
+    // restarts the way the row's does, and the grid opens the same pages.
+    SGModRow *hero = SGRedesignedUIRow();
+    SGModHomeHeader *header = [SGModHomeHeader new];
+    __weak SGModPage *weakPage = page;
+    header.onSearch = ^(NSString *text) { [weakPage applySearchText:text]; };
+    header.onHero = ^(BOOL on) {
+        SGSetEnabled(hero.key, on);
+        if (hero.changed) hero.changed(on);
+        [header refreshHeroOn:SGFlag(hero.key, hero.defaultOn)];
+        [weakPage refreshVisibility];
+    };
+    header.onInfo = ^{
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:hero.title
+            message:hero.info preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+        [weakPage presentViewController:alert animated:YES completion:nil];
+    };
+    header.onQuick = ^(NSInteger index) {
+        UIViewController *target = nil;
+        switch (index) {
+            case 0: target = SGAppearancePage(); break;
+            case 1: target = SGNavbarPage(); break;
+            case 2: target = SGPlayerSettingsPage(); break;
+            default: target = SGLyricsSettingsPage(); break;
+        }
+        if (weakPage.navigationController)
+            [weakPage.navigationController pushViewController:target animated:YES];
+        else SGShowPage(weakPage, target);
+    };
+    page.refreshHeader = ^{ [header refreshHeroOn:SGFlag(hero.key, hero.defaultOn)]; };
+    [header refreshHeroOn:SGFlag(hero.key, hero.defaultOn)];
+    page.homeHeader = header;
     return page;
 }
 

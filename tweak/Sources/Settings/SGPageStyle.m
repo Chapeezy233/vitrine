@@ -14,8 +14,8 @@ static UIFont *scaled(UIFontTextStyle style, CGFloat size) {
     return [[UIFontMetrics metricsForTextStyle:style] scaledFontForFont:font];
 }
 
-UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 13); }
-UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 11); }
+UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 15); }
+UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 12); }
 UIFont *SGCappedFont(UIFont *font, CGFloat largest) {
     return font.pointSize > largest ? [font fontWithSize:largest] : font;
 }
@@ -159,7 +159,7 @@ UIColor *SGAccentMark(void) {
 // The dark appearance's system red, and its grouped background and the cards on it, whichever look runs.
 UIColor *SGRed(void) { return [UIColor colorWithRed:0xFF / 255.0 green:0x45 / 255.0 blue:0x3A / 255.0 alpha:1]; }
 UIColor *SGPageBackground(void) { return UIColor.blackColor; }
-UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x1C / 255.0 green:0x1C / 255.0 blue:0x1E / 255.0 alpha:1]; }
+UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x16 / 255.0 green:0x16 / 255.0 blue:0x18 / 255.0 alpha:1]; }
 
 // 29pt with a 7pt continuous corner and the glyph at 16pt, the size Settings draws its own; a row's title
 // starts 13pt after it, as before the tiles grew, so the pages' own separator insets still line up.
@@ -169,8 +169,10 @@ UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
     UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
     CGRect box = CGRectMake(0, 0, 29, 29);
-    // A system color is drawn in its dark appearance, the one the pages wear, whatever the phone's.
-    color = [color resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+    // One monochrome tile for every row, whatever color the row asked for: the menu reads as one
+    // surface with white SF Symbol icons, not a rainbow of Settings tiles.
+    (void)color;
+    color = [UIColor colorWithWhite:1 alpha:0.10];
     UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         [color setFill];
         [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:7] fill];
@@ -188,7 +190,9 @@ UIImage *SGTileImage(NSString *symbol) {
 }
 
 UIImageView *SGChevronView(void) {
-    return SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightBold, 16);
+    UIImageView *chevron = SGSymbolView(@"chevron.right", 12, UIImageSymbolWeightSemibold, 16);
+    chevron.tintColor = [UIColor colorWithWhite:1 alpha:0.32];
+    return chevron;
 }
 
 CGFloat SGSectionHeaderHeight(void) { return MAX(38, ceil(SGSubtitleFont().lineHeight) + 14); }
@@ -205,7 +209,7 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
     content.secondaryTextProperties.font = SGSubtitleFont();
     content.secondaryTextProperties.color = SGGrey();
     content.textToSecondaryTextVerticalPadding = 2;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11, 16, 11, 16);
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(13, 16, 13, 16);
     if (symbolName) {
         content.image = [UIImage systemImageNamed:symbolName withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular]];
         content.imageProperties.tintColor = color ?: UIColor.whiteColor;
@@ -219,7 +223,9 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
 
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
-    label.text = title.uppercaseString;
+    label.attributedText = [[NSAttributedString alloc] initWithString:title.uppercaseString
+        attributes:@{NSFontAttributeName: SGSubtitleFont(), NSKernAttributeName: @1.4,
+                     NSForegroundColorAttributeName: SGGrey()}];
     label.font = SGSubtitleFont();
     label.adjustsFontForContentSizeCategory = YES;
     label.textColor = SGGrey();
