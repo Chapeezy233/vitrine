@@ -775,7 +775,15 @@ and registered again at each launch, each weight taken as the family's nearest f
 the files are gone. Swiping the row deletes the family. An import from before families (one file under
 spotifyglass.font.file) moves to spotifyglass.font.files and the family name on first use. Then the App icon. Everything on the page applies after a restart. Redesigned UI, the main page's
 first row, is the one switch between the two looks (see Layers): it glows (Settings/SGGlowSwitch), its ⓘ says what
-it changes, and flipping it offers to restart Spotify. The pages show only what the stored look has: a page opened
+it changes, and flipping it offers to restart Spotify. Every change that needs a restart offers one the same way
+(Settings/SGModPage.m): a page whose intro or footer says its changes apply after a restart prompts after the first
+such change of a visit — a switch flip, a choice or menu pick that actually changes the value, a slider let go after
+moving — with Later keeping the change stored and Restart now closing Spotify; more flips on the same visit do not
+nag again, and leaving and re-entering the page may offer again. Rows that apply at once stand aside
+(SGModRow.appliesAtOnce: the app icon, the lyrics delay, romanized and translate-any-song switches, clean shared
+links, the lock screen artwork rows, the Fluid sliders, the mini player's Apple Music style), as do rows that offer
+their own restart (Redesigned UI, a font import, a saved theme) and pure navigation, info, export, reset and stat
+rows. The All flags and Font pages, which are not SGModPages, offer it through the same alert. The pages show only what the stored look has: a page opened
 after flipping the switch already shows what the restart will bring, and the main page swaps Home & Library for
 Albums and Artists as it is flipped. Tab bar: the tab editor of the stored look, each with
 its own list of tabs. Lyrics, on the main page of its own: in the redesign a live preview of the lyrics first, with the presets of their look
