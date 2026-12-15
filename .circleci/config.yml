@@ -1,0 +1,21 @@
+version: 2.1
+
+# Starter pipeline. The tweak itself (Theos + Logos, Objective-C) builds only on macOS with Xcode and a
+# decrypted Spotify IPA, which the repo's own CI does on macOS runners, so it is not built here. This job
+# runs the one Linux-runnable check the repo has: scripts/check-layers.sh (the import-layer lint that
+# tweak/Makefile runs before every build). No function covers it: it is plain POSIX sh on the base image.
+jobs:
+  tweak-lint:
+    docker:
+      - image: cimg/base:stable
+    resource_class: medium.gen2
+    steps:
+      - checkout
+      - run:
+          name: Check source layers
+          command: ./scripts/check-layers.sh
+
+workflows:
+  main:
+    jobs:
+      - tweak-lint
