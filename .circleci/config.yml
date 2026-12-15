@@ -1,0 +1,95 @@
+version: 2.1
+
+# Starter pipeline plus an on-demand IPA build.
+#
+# main: tweak-lint runs the one Linux-runnable check the repo has (scripts/check-layers.sh, which
+#   tweak/Makefile also runs before every build). It runs on pushes and any run without ipa_url.
+# ipa:  build-ipa runs only when the pipeline is triggered with a non-empty ipa_url (Trigger Pipeline in the
+#   web UI -> Add parameter ipa_url, a direct link to a decrypted Spotify IPA). It mirrors
+#   .github/workflows/build-ipa.yml and stores the built IPA as an artifact. No secrets are needed: the
+#   flag table is read out of the IPA by scripts/pipeline.sh (scripts/extract-flags.py).
+parameters:
+  ipa_url:
+    type: string
+    default: ""
+
+jobs:
+  tweak-lint:
+    docker:
+      - image: cimg/base:stable
+    resource_class: medium.gen2
+    steps:
+      - checkout
+      - run:
+          name: Check source layers
+          command: ./scripts/check-layers.sh
+
+  # medium.gen2 is a Linux (Docker) class; the macos executor takes only m4pro.medium or m4pro.large.
+  build-ipa:
+    macos:
+      xcode: "27.3"
+    resource_class: m4pro.medium
+    environment:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - checkout
+      - run:
+          name: Check ipa_url is set
+          command: |
+            set +x
+            [ -n "$IPA_URL" ] || { echo "ipa_url is empty" >&2; exit 1; }
+          environment:
+            IPA_URL: << pipeline.parameters.ipa_url >>
+      - run:
+          name: Theos checkout
+          command: |
+            git clone --depth 1 --recursive --shallow-submodules https://github.com/theos/theos.git theos
+            echo 'export THEOS="$HOME/project/theos"' >> "$BASH_ENV"
+      - run:
+          name: Install tools
+          command: |
+            brew install make dpkg ldid
+            python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+            # Resolve the path once, here: a command substitution inside $BASH_ENV would run in every shell
+            # (and loop through pyenv's python3 shim, which is itself a bash script that sources $BASH_ENV).
+            USER_BIN="$(python3 -m site --user-base)/bin"
+            printf 'export PATH="%s:$PATH"\n' "$USER_BIN" >> "$BASH_ENV"
+      - run:
+          name: Download IPA
+          command: |
+            set +x
+            mkdir -p ipa
+            curl -fsSL "$IPA_URL" -o ipa/spotify.ipa
+            case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "Not an IPA"; exit 1 ;; esac
+          environment:
+            IPA_URL: << pipeline.parameters.ipa_url >>
+      - run:
+          name: Make scripts executable
+          # The fork's scripts/pipeline.sh lost its executable bit; make release runs it directly.
+          command: chmod +x scripts/*.sh scripts/*.py
+      - run:
+          name: make release
+          command: make release
+      - run:
+          name: Collect IPA
+          command: |
+            ls out/*.ipa
+            mkdir -p artifacts
+            cp out/*.ipa artifacts/
+      - store_artifacts:
+          path: artifacts
+          destination: vitrine-ipa
+
+workflows:
+  main:
+    when:
+      equal: ["", << pipeline.parameters.ipa_url >>]
+    jobs:
+      - tweak-lint
+  ipa:
+    when:
+      not:
+        equal: ["", << pipeline.parameters.ipa_url >>]
+    jobs:
+      - build-ipa
