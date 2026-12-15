@@ -56,5 +56,17 @@ has a fully uploaded `.ipa`, downloads it and validates it again, moves the `[CU
 deploy marker for that tag. The IPA is also attached to the run as an artifact (`vitrine-ipa`) to download and sideload.
 Drafts cannot be GitHub's "latest release", which is why current is shown by the `[CURRENT]` name prefix.
 
-The CircleCI "Rollback" button in the Deploys page needs a separate rollback pipeline definition; this setup does not
-create one. Use Trigger Pipeline as above.
+## The Rollback button on CircleCI's Deploys page
+
+The button runs a separate **pipeline definition**, not `config.yml`. This repo has the file for it: `.circleci/rollback.yml`.
+Its job `deploy-release-rollback` reads what you pick in the dialog (`pipeline.deploy.target_version`, the component,
+environment, current version and reason) and runs the same steps as `action=rollback`. The target version it expects is the
+release tag a deploy made (`v<version>-build.<n>`), which is exactly what the deploy markers record as the version.
+It fetches its scripts from the `circleci-build-main` branch itself, so it does not depend on which branch it starts on.
+
+To register it: **Project Settings > Deploys**. Make a pipeline definition named `rollback` (config file path
+`.circleci/rollback.yml`, same GitHub repository) under **Project Settings > Project Setup**, then choose it on the
+**Rollback pipeline** card and save. Skip the wizard's "generate rollback config" step (choose "I already have a rollback
+config"); the wizard builds its config from a deploy job it finds in `config.yml` and fails with "no deployment jobs found"
+when it cannot find one. Pipelines started from the Deploys page run on the project's default branch (`main`), which has no
+`.circleci` folder, so if the button does nothing, run the rollback with Trigger Pipeline on `circleci-build-main` instead.

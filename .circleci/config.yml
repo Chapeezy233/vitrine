@@ -11,6 +11,9 @@ version: 2.1
 #   rollback  needs rollback_tag (a tag deploy made). rollback-release checks the release and its IPA, re-validates
 #             the IPA, makes that release the [CURRENT] one and logs a rollback deploy marker.
 #
+# .circleci/rollback.yml is the separate rollback pipeline the Deploys page runs (docs/ci.md); it maps CircleCI's
+#   pipeline.deploy.target_version (our release tag) to the same steps as action=rollback.
+#
 # The GitHub jobs read GITHUB_TOKEN from the project's environment variables (Project Settings > Environment
 # Variables). Nothing secret is in this file, and no job prints the token or ipa_url.
 parameters:
