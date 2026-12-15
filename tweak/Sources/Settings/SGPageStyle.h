@@ -1,7 +1,8 @@
-// The look of every page of the mod's, in the dark appearance: cards of #1C1C1E on black, 13pt titles over 11pt
-// gray subtitles in Spotify's typeface, 11pt uppercase section headers and notes, a white symbol on a colored
-// rounded square leading a row, white chevrons, switches in the look's accent color. The text follows Dynamic
-// Type through the accessibility sizes, and the app font of Shared/Fonts.
+// The look of every page of the mod's, in the dark appearance: cards of #161618 on black, titles over gray
+// subtitles in Spotify's typeface, uppercase section headers and notes, a white SF Symbol on a monochrome
+// rounded tile leading every row, gray chevrons, switches in the look's accent color. No emoji anywhere in
+// the settings UI: rows carry icons, not pictures in their titles. The text follows Dynamic Type through
+// the accessibility sizes, and the app font of Shared/Fonts.
 #import <UIKit/UIKit.h>
 
 UIColor *SGGrey(void);   // the secondary label's gray
@@ -28,9 +29,17 @@ void SGAdoptFonts(UIView *list, UIView *exclude);
 UIFont *SGSpotifyListFont(void);
 
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box);
-// A white symbol on a rounded square of `color`, the leading icon of a row; SGTileImage's square is gray.
+// The SF Symbol a settings row carries when its page set none, picked from the row's title by topic
+// (appearance, lyrics, player, privacy...), with slider.horizontal.3 for anything unmatched. Every
+// name is available on iOS 16.1, the native look's floor.
+NSString *SGSymbolForTitle(NSString *title);
+// A white symbol on a monochrome rounded tile, the leading icon of every settings row. The tile is
+// the same whatever `color` a row asked for, so the menus read as one surface; a symbol this iOS does
+// not have draws the fallback instead of a blank tile.
 UIImage *SGTileImageTinted(NSString *symbol, UIColor *color);
 UIImage *SGTileImage(NSString *symbol);
+// The same tile around a glyph that is not an SF Symbol (a tab's own icon), tinted `glyphColor`.
+UIImage *SGTileImageWithGlyph(UIImage *glyph, UIColor *glyphColor);
 // The chevron of a row that opens a page, in the tertiary label's gray.
 UIImageView *SGChevronView(void);
 // The separator inset of a row led by a tile, so the hairline starts under the title as in Settings.
@@ -43,6 +52,9 @@ void SGInsetForBars(UITableView *table);
 
 CGFloat SGSectionHeaderHeight(void);   // grows with the header's text
 extern const CGFloat SGSectionGap;   // above a section with no header, so its card does not touch the one before
+// The shared settings row: icon tile, title, subtitle on a dark card, separator lined up under the
+// title. A nil symbolName picks the row's icon from its title (SGSymbolForTitle); an empty one draws
+// no tile, for the rows that already carry their own picture (a tab icon's preview, a text field).
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName);
 UIView *SGSectionHeader(UITableView *table, NSString *title);
 UIView *SGSectionFooter(UITableView *table, NSString *text);

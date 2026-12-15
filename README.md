@@ -87,7 +87,12 @@ but tapping the player on the lock screen won't open it — and it tells you on 
 to use. In Feather, copy the App ID into **Identifier** and leave **PPQ protection** off; AltStore,
 SideStore and Sideloadly get this right on their own.
 
-The app keeps Spotify's bundle id, so it installs over the real Spotify.
+Or bake the id in at build time, so there is nothing to set while signing: give the GitHub Actions
+build its **bundle_id** input, set `BUNDLE_ID` in the Codemagic `vitrine` group, or build locally
+with `BUNDLE_ID=<your App ID> make release`. Then sign with that certificate, leave **PPQ
+protection** off, and do not change the Identifier — it already matches.
+
+Without a bundle id the app keeps Spotify's, so it installs over the real Spotify.
 
 ## Credits
 

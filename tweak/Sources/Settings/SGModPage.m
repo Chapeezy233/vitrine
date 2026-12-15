@@ -6,6 +6,25 @@
 
 NSString *const SGRestartNote = @"Changes apply after you restart Spotify.";
 
+// The restart offer every restart-requiring change makes, in the Redesigned UI switch's words:
+// Later keeps the change stored for the next launch, Restart now closes Spotify so it applies.
+void SGPresentRestartPrompt(UIViewController *presenter, NSString *title) {
+    NSString *message = [NSString stringWithFormat:@"%@ applies when Spotify starts again. "
+                                                    @"Spotify closes now; open it again to see it.", title];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Restart Spotify"
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Restart now" style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction *action) { SGRestartSpotify(); }]];
+    // A beat for the switch to finish sliding, the page to reload, or a picker to finish
+    // dismissing, so the alert never lands under another presentation.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController *top = SGTopController();
+        UIViewController *host = presenter.view.window && !presenter.presentedViewController ? presenter : top;
+        if (host && !host.presentedViewController) [host presentViewController:alert animated:YES completion:nil];
+    });
+}
+
 @implementation SGModRow
 @end
 
@@ -97,6 +116,9 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
 // checkmark against the one set. Picking one writes the index, tells the row, and goes back, where the row
 // it came from reads the new name out and the page it sits on rebuilds around it.
 @interface SGChoicePage : SGPage
+// The row that opened the list, read when a choice is picked: its restart flags say whether
+// the page it returns to offers a restart for the pick.
+@property (nonatomic, weak) SGModRow *row;
 - (instancetype)initWithTitle:(NSString *)title key:(NSString *)key choices:(NSArray<NSString *> *)choices notes:(NSArray<NSString *> *)notes
                        footer:(NSString *)footer fallback:(NSInteger)fallback chosen:(void (^)(NSInteger index))chosen;
 @end
@@ -165,10 +187,20 @@ SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:NO];
+    BOOL changed = SGInt(_key, _fallback) != path.row;
     SGSetInt(_key, path.row);
     if (_chosen) _chosen(path.row);
     [table reloadData];
+    // Back on the page the row sits on, a pick that needs a restart offers one there, once
+    // per visit; picking the name already set changes nothing and offers nothing.
+    NSArray<UIViewController *> *stack = self.navigationController.viewControllers;
+    UIViewController *parent = stack.count > 1 ? stack[stack.count - 2] : nil;
     [self.navigationController popViewControllerAnimated:YES];
+    SGModRow *row = self.row;
+    if (changed && row && !row.appliesAtOnce && !row.offersOwnRestart
+        && [parent isKindOfClass:SGModPage.class] && (row.needsRestart || ((SGModPage *)parent).needsRestart)) {
+        [(SGModPage *)parent noteRestartChange:row.title];
+    }
 }
 
 @end
@@ -186,7 +218,9 @@ SGModRow *SGChoiceRow(NSString *title, NSString *subtitle, NSString *key, NSArra
     };
     __weak SGModRow *weakRow = row;
     row.page = ^UIViewController *{
-        return [[SGChoicePage alloc] initWithTitle:title key:key choices:choices notes:weakRow.choiceNotes footer:weakRow.choiceFooter fallback:fallback chosen:weakRow.chosen];
+        SGChoicePage *page = [[SGChoicePage alloc] initWithTitle:title key:key choices:choices notes:weakRow.choiceNotes footer:weakRow.choiceFooter fallback:fallback chosen:weakRow.chosen];
+        page.row = weakRow;
+        return page;
     };
     return row;
 }
@@ -425,6 +459,8 @@ static UIFont *tabular(UIFont *font) {
 // value over a slider in the accent color, a subtitle between them when there is one, each step stored
 // as the thumb reaches it.
 @interface SGModSliderCell : UITableViewCell
+// Run once when a drag that changed the value ends (never per step), for the restart offer.
+@property (nonatomic, copy) void (^onRelease)(void);
 + (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width;
 - (void)showRow:(SGModRow *)row;
 // The number again, after something else on the page changed it (a Reset row); never under a finger.
@@ -433,22 +469,27 @@ static UIFont *tabular(UIFont *font) {
 
 @implementation SGModSliderCell {
     SGModRow *_row;
+    UIImageView *_tile;
     UILabel *_title, *_subtitle, *_value;
     SGModSlider *_slider;
     double _shown;
     BOOL _detents;   // few enough steps that the thumb jumps between them as it is dragged
+    BOOL _changed;   // this drag moved the value, so letting go is a change worth offering on
 }
 
 static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSliderBottom = 10;
 
-// The text is as tall as Dynamic Type makes it at the cell's width, less its 16pt sides.
+// The text is as tall as Dynamic Type makes it at the cell's width, less the icon tile and
+// the 16pt sides, the width -layoutSubviews gives it.
 + (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width {
-    return kSliderTop + SGSliderTextHeight(row.title, row.subtitle, width - 32) + kSliderGap + kSliderHeight + kSliderBottom;
+    return kSliderTop + SGSliderTextHeight(row.title, row.subtitle, width - 76) + kSliderGap + kSliderHeight + kSliderBottom;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
+    _tile = [UIImageView new];
+    _tile.isAccessibilityElement = NO;
     _title = [UILabel new];
     _title.textColor = UIColor.whiteColor;
     _title.isAccessibilityElement = NO;
@@ -463,12 +504,15 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
     _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.16];
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     [_slider addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-    for (UIView *view in @[_title, _subtitle, _value, _slider]) [self.contentView addSubview:view];
+    for (UIView *view in @[_tile, _title, _subtitle, _value, _slider]) [self.contentView addSubview:view];
     return self;
 }
 
 - (void)showRow:(SGModRow *)row {
     _row = row;
+    _changed = NO;
+    // The same icon tile every other row leads with, the row's own symbol or its title's topic.
+    _tile.image = SGTileImage(row.symbol ?: SGSymbolForTitle(row.title));
     _slider.enabled = YES;   // a row waiting on a switch turns it off again (showWaiting)
     _slider.userInteractionEnabled = YES;
     NSInteger count = row.step > 0 ? (NSInteger)lround((row.maximum - row.minimum) / row.step) : 0;
@@ -499,8 +543,13 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width, side = 16;
-    CGFloat y = SGLayOutSliderText(_title, _value, _subtitle, side, kSliderTop, width - 2 * side);
-    _slider.frame = CGRectMake(side, y + kSliderGap, width - 2 * side, kSliderHeight);
+    // The tile leads, the text and the slider run beside and under it, lined up with the
+    // titles of the rows above and below.
+    _tile.frame = CGRectMake(side, kSliderTop, 32, 32);
+    CGFloat x = side + 32 + 12;
+    CGFloat y = SGLayOutSliderText(_title, _value, _subtitle, x, kSliderTop, width - x - side);
+    _slider.frame = CGRectMake(x, y + kSliderGap, width - x - side, kSliderHeight);
+    self.separatorInset = UIEdgeInsetsMake(0, SGTileRowInset, 0, 0);
 }
 
 - (void)moved {
@@ -508,12 +557,18 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
     if (_detents) _slider.value = (float)value;
     if (value == _shown) return;
     _shown = value;
+    _changed = YES;
     if (_row.setNumber) _row.setNumber(value);
     [self showValue];
+    // A VoiceOver step sends no touch-up: it is its own release.
+    if (!_slider.isTracking) [self released];
 }
 
 - (void)released {
     [_slider setValue:(float)_shown animated:YES];
+    if (!_changed) return;
+    _changed = NO;
+    if (self.onRelease) self.onRelease();
 }
 
 - (void)readNumber {
@@ -567,11 +622,16 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     NSTimer *_ticker;
     BOOL _live;
     NSIndexPath *_nudgeAfterScroll;   // the switch a waiting row's tap is scrolling to
+    BOOL _restartPrompted;            // this visit has had its restart offer; Later is not nagged
+    NSString *_pendingRestartTitle;   // a choice picked below, offered when this page is back
 }
 
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = title;
+    _tiles = YES;   // every menu's rows lead with their icon tile, as the main page's do
+    // A page that says its changes apply after a restart offers one when they are made.
+    _needsRestart = [intro containsString:@"restart Spotify"];
     _sections = sections;
     _shown = [self rowsToShow];
     _intro = intro ? SGNote(intro) : nil;
@@ -677,6 +737,29 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     [self showRowsThen:nil];
 }
 
+// Whether changing this row on this page is offered a restart: the page needs one, or the row
+// itself does, and the row neither applies at once nor offers its own.
+- (BOOL)rowNeedsRestart:(SGModRow *)row {
+    return !row.appliesAtOnce && !row.offersOwnRestart && (row.needsRestart || self.needsRestart);
+}
+
+// The first restart-requiring change of a visit offers the restart; Later is not nagged again
+// until the page is left and re-entered. A change noted while the page is still coming back
+// (a choice picked below it) waits for -viewDidAppear.
+- (void)noteRestartChange:(NSString *)title {
+    if (_restartPrompted) return;
+    if (!self.view.window) {
+        _pendingRestartTitle = title;
+        return;
+    }
+    _restartPrompted = YES;
+    SGPresentRestartPrompt(self, title);
+}
+
+- (void)noteRestartChangeForRow:(SGModRow *)row {
+    if ([self rowNeedsRestart:row]) [self noteRestartChange:row.title];
+}
+
 // The switch row a row waits on, among this page's rows.
 - (SGModRow *)switchFor:(SGModRow *)row {
     if (!row.waitsOn) return nil;
@@ -748,7 +831,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     [lean startAnimation];
 }
 
-// The row a switch or an ⓘ belongs to, by the cell it sits in: rows coming and going move the rows under
+// The row a switch or an info button belongs to, by the cell it sits in: rows coming and going move the rows under
 // them, so a position remembered when the cell was made may be stale.
 - (NSIndexPath *)pathOf:(UIView *)control {
     UIView *view = control;
@@ -793,6 +876,24 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     // page again without it ever disappearing, so the old timer goes first.
     [_ticker invalidate];
     _ticker = [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick) userInfo:nil repeats:YES];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (!_pendingRestartTitle) return;
+    NSString *title = _pendingRestartTitle;
+    _pendingRestartTitle = nil;
+    [self noteRestartChange:title];
+}
+
+// Leaving the page for good ends the visit: the next entry may offer a restart again. Going
+// down to a sub-page is not leaving, so its pick still counts against this visit.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController || self.isBeingDismissed) {
+        _restartPrompted = NO;
+        _pendingRestartTitle = nil;
+    }
 }
 
 // Each second: the rows that come and go by themselves, then every value, slider and menu in view.
@@ -897,21 +998,25 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     if (row.number) {
         SGModSliderCell *cell = [table dequeueReusableCellWithIdentifier:@"slider"] ?: [[SGModSliderCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"slider"];
         cell.backgroundColor = SGCardBackground();
+        __weak typeof(self) weakSelf = self;
+        cell.onRelease = ^{ [weakSelf noteRestartChangeForRow:row]; };
         [cell showRow:row];
         showWaiting(cell, [self isWaiting:row], [self switchFor:row].title);
         return cell;
     }
     // A checked row's cells set their own accessory and traits, which no other row resets.
     UITableViewCell *cell = SGDequeueCell(table, row.checked ? @"checked" : @"row");
+    // SGFillCell leads the row with its icon tile: the row's own symbol where its page set
+    // one, its title's topic where it did not, a warning row's in red.
     SGFillCell(cell, row.title, row.subtitle, row.color, row.symbol);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     if (SGAccessibilityTextSize() && row.value) content.secondaryText = stackedValue(row);
     if (row.color) content.secondaryTextProperties.color = row.color;
-    BOOL tile = row.symbol && !row.color && self.tiles;
-    if (tile) content.image = row.tint ? SGTileImageTinted(row.symbol, row.tint) : SGTileImage(row.symbol);
-    else if (!row.color) content.image = nil;
+    if (!self.tiles) {
+        content.image = nil;
+        cell.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
+    }
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, tile ? SGTileRowInset : row.symbol && row.color ? 48 : 16, 0, 0);
 
     if (row.key) {
         BOOL locked = flagRowLocked(row);
@@ -992,8 +1097,10 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     __weak typeof(self) weakSelf = self;
     [row.menu enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *stop) {
         UIAction *item = [UIAction actionWithTitle:name image:nil identifier:nil handler:^(UIAction *action) {
+            BOOL changed = ![name isEqualToString:current];
             if (row.chosen) row.chosen((NSInteger)i);
             [weakSelf.tableView reloadData];
+            if (changed) [weakSelf noteRestartChangeForRow:row];
         }];
         item.state = [name isEqualToString:current] ? UIMenuElementStateOn : UIMenuElementStateOff;
         [items addObject:item];
@@ -1015,7 +1122,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     return button;
 }
 
-// The ⓘ to the left of the switch (or of a choice's name and chevron), the gray of a subtitle, 30pt across
+// The info button to the left of the switch (or of a choice's name and chevron), the gray of a subtitle, 30pt across
 // so it is easy to hit next to it.
 - (UIView *)infoButtonBeside:(UIView *)toggle {
     UIButton *info = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -1066,7 +1173,9 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     }
     if (waiting.count) [self.tableView reloadRowsAtIndexPaths:waiting withRowAnimation:UITableViewRowAnimationFade];
     if (row.changed && !moved) reload();
+    // The unstable warning first where there is one; the restart offer follows it, not over it.
     if (on && row.warning) [self warn:row];
+    else [self noteRestartChangeForRow:row];
 }
 
 // A locked row will not move, and nothing on it says why.
@@ -1086,7 +1195,10 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     if (SGRepoURL) [alert addAction:[UIAlertAction actionWithTitle:@"Open GitHub" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         SGOpenURL(SGRepoURL);
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        [weakSelf noteRestartChangeForRow:row];
+    }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
 

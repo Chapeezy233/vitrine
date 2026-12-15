@@ -52,13 +52,8 @@ static UITableViewCell *errorCell(UITableView *table, NSString *text) {
 
 static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString *subtitle, NSString *symbol, UIColor *color) {
     UITableViewCell *cell = SGDequeueCell(table, @"action");
-    SGFillCell(cell, title, subtitle, color, nil);
-    UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    content.image = SGTileImage(symbol);
-    content.imageToTextPadding = 14;
-    cell.contentConfiguration = content;
+    SGFillCell(cell, title, subtitle, color, symbol);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-    cell.separatorInset = UIEdgeInsetsMake(0, 58, 0, 0);
     return cell;
 }
 
@@ -195,7 +190,7 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
     }
     NSString *name = _files[(NSUInteger)path.row];
     BOOL chosen = [name isEqualToString:SGDSPString(fileKeyOf(_kind))];
-    SGFillCell(cell, name, nil, nil, nil);
+    SGFillCell(cell, name, nil, nil, @"doc.fill");
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     if (chosen) {
         UIImageView *tick = SGSymbolView(@"checkmark", 13, UIImageSymbolWeightSemibold, 16);

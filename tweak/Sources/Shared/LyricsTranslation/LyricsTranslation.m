@@ -245,6 +245,7 @@ NSNotificationName const SGLyricsTranslationsDidChangeNotification = @"spotifygl
 SGModRow *SGTranslateEverySongRow(void) {
     SGModRow *row = SGOptionRow(@"Translate any song", @"The lyrics' translate menu for songs that already read as your language",
                                 SGKeyLyricsTranslateEverySong);
+    row.appliesAtOnce = YES;   // the notification below redraws the lyrics
     row.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsTranslationsDidChangeNotification object:nil];
     };

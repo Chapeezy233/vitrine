@@ -32,6 +32,7 @@ NSArray<SGModRow *> *SGNativeAppearanceRows(void) {
         SGPickColor(@"Accent color", SGAccentRGB(), ^(NSInteger rgb) {
             SGSetInt(SGKeyAccent, rgb);
             SGSetInt(SGKeyAccentCustom, rgb);
+            SGPresentRestartPrompt(SGTopController(), @"Accent color");
         });
     });
     colour.swatch = ^UIColor *{ return SGColorRGB(SGAccentRGB()); };

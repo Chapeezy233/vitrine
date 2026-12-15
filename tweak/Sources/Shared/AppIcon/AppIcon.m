@@ -37,6 +37,8 @@ SGModRow *SGAppIconRow(void) {
     if (!names.count || !UIApplication.sharedApplication.supportsAlternateIcons) return nil;
     NSMutableArray<NSString *> *choices = [NSMutableArray arrayWithObject:label(nil)];
     for (NSString *name in names) [choices addObject:label(name)];
-    return SGWithSymbol(SGMenuRow(@"App icon", choices, ^NSString *{ return label(UIApplication.sharedApplication.alternateIconName); },
-                                  ^(NSInteger index) { setIcon(index > 0 ? names[(NSUInteger)index - 1] : nil); }), @"app.badge");
+    SGModRow *row = SGMenuRow(@"App icon", choices, ^NSString *{ return label(UIApplication.sharedApplication.alternateIconName); },
+                              ^(NSInteger index) { setIcon(index > 0 ? names[(NSUInteger)index - 1] : nil); });
+    row.appliesAtOnce = YES;   // iOS swaps the icon itself, no restart
+    return SGWithSymbol(row, @"app.badge");
 }

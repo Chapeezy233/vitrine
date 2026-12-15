@@ -21,6 +21,14 @@ workflows:
       - name: Build
         script: |
           chmod +x scripts/*.sh scripts/*.py
+          # Optional: set BUNDLE_ID in the vitrine group to your certificate's App ID.
+          # It is baked into the IPA (scripts/pipeline.sh reads it), so the lock screen
+          # card opens the app after signing. Leave it unset to keep Spotify's bundle id.
+          case "${BUNDLE_ID:-}" in
+            "") ;;
+            *[!A-Za-z0-9.-]*) echo "BUNDLE_ID is not a bundle id"; exit 1 ;;
+            *) echo "Building with bundle id $BUNDLE_ID"; export BUNDLE_ID ;;
+          esac
           gmake release
     artifacts:
       - out/*.ipa

@@ -50,6 +50,7 @@ SGModRow *SGLyricsTranslationLanguageRow(void) {
 // Only the redesign's lyrics view draws it, and every one there is redrawn as the switch flips.
 SGModRow *SGLyricsRomanisedRow(void) {
     SGModRow *row = SGOptionRow(@"Romanized lyrics", @"Lines in other alphabets, again in Latin letters", SGKeyLyricsRomanised);
+    row.appliesAtOnce = YES;   // redrawn as the switch flips, below
     row.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsRomanisedDidChangeNotification object:nil];
     };
@@ -63,7 +64,9 @@ SGModRow *SGLyricsWordTimingRow(void) {
 
 // Read wherever lines are timed, so it applies as the thumb moves.
 SGModRow *SGLyricsDelayRow(void) {
-    return SGSliderRow(@"Delay", nil, 0, 1000, 25, ^double { return SGKaraokeDelayMs(); },
+    SGModRow *row = SGSliderRow(@"Delay", nil, 0, 1000, 25, ^double { return SGKaraokeDelayMs(); },
                        ^(double value) { SGSetInt(SGKeyLyricsDelay, lround(value)); },
                        ^NSString *(double value) { return [NSString stringWithFormat:@"%ld ms", lround(value)]; });
+    row.appliesAtOnce = YES;   // read wherever lines are timed
+    return row;
 }

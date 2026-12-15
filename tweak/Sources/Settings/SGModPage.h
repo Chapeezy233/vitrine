@@ -27,7 +27,7 @@
 @property (nonatomic) BOOL glows;
 // The switch shows the opposite of what is stored under its key (SGShownRow).
 @property (nonatomic) BOOL inverted;
-// An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
+// An info button beside the row's switch, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
 // The row shows only while this answers YES, asked again whenever a switch on the page is flipped, the
 // page comes back from a choice's list or it is told to (-refreshVisibility): the row fades in or out where
@@ -53,6 +53,13 @@
 // One of a few rows picked from on the page itself (an action row each): a checkmark against it while this answers
 // YES, read as the row is drawn, so its action reloads the table.
 @property (nonatomic, copy) BOOL (^checked)(void);
+// Restart prompt: on a page that needs a restart (SGModPage.needsRestart) a switch, choice, menu
+// or slider change offers to restart Spotify, once per visit. A row that applies at once, or
+// whose own handler already offers the restart, sets one of these to stand aside; a row that
+// needs a restart on a page that otherwise does not sets needsRestart to prompt anyway.
+@property (nonatomic) BOOL appliesAtOnce;
+@property (nonatomic) BOOL offersOwnRestart;
+@property (nonatomic) BOOL needsRestart;
 @end
 
 @interface SGModSection : NSObject
@@ -68,7 +75,8 @@
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Asks every row's `visible` again, after something other than a switch on the page changed what it reads.
 - (void)refreshVisibility;
-// Rows draw their symbol on a tile; off, the default, they show none. Mod Settings' main page has them.
+// Rows lead with their icon tile, on every page by default; a page that turns this off draws
+// bare rows. A row with no symbol of its own gets one from its title (SGSymbolForTitle).
 @property (nonatomic) BOOL tiles;
 // Mod Settings' home header (title, search, the Redesigned UI hero card and the quick-access
 // grid), drawn above the sections in place of the intro note. Set before the page is shown.
@@ -78,7 +86,18 @@
 @property (nonatomic, copy) void (^refreshHeader)(void);
 // Filters the sections to the rows whose title or subtitle carries the text; empty shows all.
 - (void)applySearchText:(NSString *)text;
+// The page's changes apply after a restart: set from an intro that says so, or by hand for a
+// page whose restart note lives in its footer or header instead of its intro.
+@property (nonatomic) BOOL needsRestart;
+// A restart-requiring change was just made on this page (a custom control of a subclass, the
+// background picker say): offer the restart, once per visit, the way a switch flip does.
+- (void)noteRestartChange:(NSString *)title;
 @end
+
+// The restart alert itself, for a custom settings page that is not an SGModPage (All flags, the
+// Font page): title "Restart Spotify", Later / Restart now. The caller keeps its own
+// once-per-visit flag.
+void SGPresentRestartPrompt(UIViewController *presenter, NSString *title);
 
 // The intro of every page whose switches the hooks read at launch.
 extern NSString *const SGRestartNote;

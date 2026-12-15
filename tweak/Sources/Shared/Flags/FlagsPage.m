@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Settings/SGModPage.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Flags.h"
@@ -23,6 +24,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
     NSDictionary<NSString *, id> *_overrides;
     UISearchBar *_search;
     UIView *_header;
+    BOOL _restartPrompted;   // this visit has had its restart offer
 }
 
 - (instancetype)init {
@@ -128,12 +130,24 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
     [self store:index == 0 ? nil : @(index == 2) forKey:key row:control.tag];
 }
 
+// Leaving for good ends the visit, so the next entry may offer a restart again.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController || self.isBeingDismissed) _restartPrompted = NO;
+}
+
 - (void)store:(id)value forKey:(NSString *)key row:(NSInteger)row {
+    BOOL changed = ![_overrides[key] isEqual:value] && !(!_overrides[key] && !value);
     SGSetFlagOverride(key, value);
     NSMutableDictionary *overrides = [_overrides mutableCopy];
     overrides[key] = value;
     _overrides = overrides;
     [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:row inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
+    // The header says changes apply after a restart: the first one of a visit offers it.
+    if (changed && !_restartPrompted) {
+        _restartPrompted = YES;
+        SGPresentRestartPrompt(self, [key substringFromIndex:[key rangeOfString:@"."].location + 1]);
+    }
 }
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {

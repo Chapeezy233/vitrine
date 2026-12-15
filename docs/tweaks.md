@@ -10,8 +10,11 @@
     tweak/Sources/Settings/     the Mod Settings framework: SGPage (a page on Spotify's stack), SGModPage (sections
                                 of rows: switches, choices, sliders, links, rows shown only while a choice
                                 asks for them, and rows grayed out while the switch they wait on is off, a tap
-                                on one nudging that switch), SGPageStyle (the system Settings look), SGGlowSwitch,
-                                SGMarquee (a title that glides side to side when it is too long, for every layer)
+                                on one nudging that switch), SGPageStyle (the menus' look: dark cards on black,
+                                uppercase section headers, and a monochrome SF Symbol icon tile leading every
+                                row of every menu, picked from the row's title by SGSymbolForTitle when its page
+                                named none; no emoji in the settings UI), SGGlowSwitch, SGMarquee (a title that
+                                glides side to side when it is too long, for every layer)
     tweak/Sources/Shared/       what works the same with either look, see Layers below
     tweak/Sources/Native/       tweaks on Spotify's own screens, running only while Redesigned UI is off
     tweak/Sources/Redesigned/   the redesign, running only while Redesigned UI is on
@@ -772,7 +775,15 @@ and registered again at each launch, each weight taken as the family's nearest f
 the files are gone. Swiping the row deletes the family. An import from before families (one file under
 spotifyglass.font.file) moves to spotifyglass.font.files and the family name on first use. Then the App icon. Everything on the page applies after a restart. Redesigned UI, the main page's
 first row, is the one switch between the two looks (see Layers): it glows (Settings/SGGlowSwitch), its ⓘ says what
-it changes, and flipping it offers to restart Spotify. The pages show only what the stored look has: a page opened
+it changes, and flipping it offers to restart Spotify. Every change that needs a restart offers one the same way
+(Settings/SGModPage.m): a page whose intro or footer says its changes apply after a restart prompts after the first
+such change of a visit — a switch flip, a choice or menu pick that actually changes the value, a slider let go after
+moving — with Later keeping the change stored and Restart now closing Spotify; more flips on the same visit do not
+nag again, and leaving and re-entering the page may offer again. Rows that apply at once stand aside
+(SGModRow.appliesAtOnce: the app icon, the lyrics delay, romanized and translate-any-song switches, clean shared
+links, the lock screen artwork rows, the Fluid sliders, the mini player's Apple Music style), as do rows that offer
+their own restart (Redesigned UI, a font import, a saved theme) and pure navigation, info, export, reset and stat
+rows. The All flags and Font pages, which are not SGModPages, offer it through the same alert. The pages show only what the stored look has: a page opened
 after flipping the switch already shows what the restart will bring, and the main page swaps Home & Library for
 Albums and Artists as it is flipped. Tab bar: the tab editor of the stored look, each with
 its own list of tabs. Lyrics, on the main page of its own: in the redesign a live preview of the lyrics first, with the presets of their look
