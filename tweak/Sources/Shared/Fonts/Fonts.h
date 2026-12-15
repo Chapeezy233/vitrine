@@ -19,6 +19,7 @@ typedef NS_ENUM(NSInteger, SGAppFont) {
     SGAppFontMono,      // SF Mono
     SGAppFontCustom,    // the family imported from Files
     SGAppFontFamily,    // a family iOS carries, named by SGKeyAppFontFamily
+    SGAppFontMinecraft, // the bundled Minecraft font (MinecraftFont.m), the default
 };
 
 SGAppFont SGAppFontChosen(void);
@@ -27,6 +28,8 @@ NSArray<NSString *> *SGAppFontFamilies(void);   // More fonts: the families this
 // Registers the imported files with Core Text for this process and answers the family name, or nil when no
 // file is left or Core Text will not take them.
 NSString *SGRegisterCustomFont(void);
+// Registers the bundled Minecraft faces and answers the family name, or nil when Core Text will not take them.
+NSString *SGRegisterMinecraftFont(void);
 // The family name the faces share, or nil when they differ, one has none, or there are none.
 NSString *SGFontSingleFamily(NSArray<NSString *> *names);
 

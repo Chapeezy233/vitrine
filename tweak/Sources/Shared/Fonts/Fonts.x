@@ -144,8 +144,11 @@ static CGFloat fitScale(UIFontWeight weight) {
 %end
 
 SGAppFont SGAppFontChosen(void) {
-    NSInteger font = SGInt(SGKeyAppFont, SGAppFontSpotify);
-    return font >= SGAppFontSpotify && font <= SGAppFontFamily ? font : SGAppFontSpotify;
+    // No choice stored yet: the bundled Minecraft font is the default. A stored Default
+    // (Spotify's own) is a choice like any other and stays.
+    if (![NSUserDefaults.standardUserDefaults objectForKey:SGKeyAppFont]) return SGAppFontMinecraft;
+    NSInteger font = SGInt(SGKeyAppFont, SGAppFontMinecraft);
+    return font >= SGAppFontSpotify && font <= SGAppFontMinecraft ? font : SGAppFontMinecraft;
 }
 
 NSArray<NSString *> *SGAppFontNames(void) {
@@ -169,6 +172,13 @@ NSArray<NSString *> *SGAppFontFamilies(void) {
         sg_family = SGRegisterCustomFont();
         if (!sg_family || spotifys(sg_family)) {
             SGLog(@"fonts: the imported font is not there, Spotify's stays");
+            return;
+        }
+    }
+    if (sg_font == SGAppFontMinecraft) {
+        sg_family = SGRegisterMinecraftFont();
+        if (!sg_family) {
+            SGLog(@"fonts: the bundled Minecraft font is not there, Spotify's stays");
             return;
         }
     }

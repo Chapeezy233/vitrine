@@ -83,7 +83,7 @@ static void removeImported(void) {
         [NSFileManager.defaultManager removeItemAtURL:url error:nil];
     }
     for (NSString *key in @[SGKeyAppFontFiles, SGKeyAppFontName]) [store removeObjectForKey:key];
-    if (SGAppFontChosen() == SGAppFontCustom) SGSetInt(SGKeyAppFont, SGAppFontSpotify);
+    if (SGAppFontChosen() == SGAppFontCustom) SGSetInt(SGKeyAppFont, SGAppFontMinecraft);
 }
 
 static void tell(NSString *title, NSString *message, BOOL restart) {
@@ -189,6 +189,7 @@ static UIFont *previewFont(NSString *nameOrFamily, BOOL family, CGFloat size) {
 
 static UIFont *builtInFont(SGAppFont choice, CGFloat size) {
     if (choice == SGAppFontSpotify) return previewFont(@"SpotifyMixUI-Regular", NO, size);
+    if (choice == SGAppFontMinecraft) return previewFont(@"Minecraft", YES, size);
     UIFontDescriptor *system = ((__bridge_transfer UIFont *)CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL)).fontDescriptor;
     UIFontDescriptorSystemDesign design = choice == SGAppFontRounded ? UIFontDescriptorSystemDesignRounded
         : choice == SGAppFontSerif ? UIFontDescriptorSystemDesignSerif
@@ -202,6 +203,7 @@ static NSString *chosenLabel(void) {
     SGAppFont font = SGAppFontChosen();
     if (font == SGAppFontCustom) return importedFamily() ?: @"Your font";
     if (font == SGAppFontFamily) return [store stringForKey:SGKeyAppFontFamily] ?: SGAppFontNames()[0];
+    if (font == SGAppFontMinecraft) return @"Minecraft";
     return SGAppFontNames()[font];
 }
 
@@ -220,6 +222,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
     self.title = @"Font";
     _families = SGAppFontFamilies();
     SGRegisterCustomFont();   // so the imported family can be drawn here, whichever font is chosen
+    SGRegisterMinecraftFont();   // and the bundled one, for its preview row
     return self;
 }
 
@@ -267,8 +270,15 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
     return 3;
 }
 
+// The built-in choices in row order; Minecraft's enum value sits after the imported and
+// system-family choices, so a row is not its value.
+static NSArray<NSNumber *> *builtInChoices(void) {
+    return @[@(SGAppFontSpotify), @(SGAppFontSystem), @(SGAppFontRounded), @(SGAppFontSerif),
+             @(SGAppFontMono), @(SGAppFontMinecraft)];
+}
+
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
-    if (section == SGFontBuiltIn) return (NSInteger)SGAppFontNames().count;
+    if (section == SGFontBuiltIn) return (NSInteger)builtInChoices().count;
     if (section == SGFontMore) return (NSInteger)_families.count;
     return self.importedName.length ? 2 : 1;
 }
@@ -290,9 +300,10 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
     UIFont *font;
     BOOL selected;
     if (path.section == SGFontBuiltIn) {
-        title = SGAppFontNames()[(NSUInteger)path.row];
-        font = builtInFont(path.row, size);
-        selected = chosen == path.row;
+        SGAppFont choice = builtInChoices()[(NSUInteger)path.row].integerValue;
+        title = choice == SGAppFontMinecraft ? @"Minecraft" : SGAppFontNames()[(NSUInteger)path.row];
+        font = builtInFont(choice, size);
+        selected = chosen == choice;
     } else if (path.section == SGFontMore) {
         title = _families[(NSUInteger)path.row];
         font = previewFont(title, YES, size);
@@ -325,7 +336,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
     if (path.section == SGFontBuiltIn) {
-        SGSetInt(SGKeyAppFont, path.row);
+        SGSetInt(SGKeyAppFont, builtInChoices()[(NSUInteger)path.row].integerValue);
     } else if (path.section == SGFontMore) {
         [NSUserDefaults.standardUserDefaults setObject:_families[(NSUInteger)path.row] forKey:SGKeyAppFontFamily];
         SGSetInt(SGKeyAppFont, SGAppFontFamily);
