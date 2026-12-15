@@ -18,6 +18,7 @@
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Settings/SGPageStyle.h"
+#import "Shared/Gestures/Gestures.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Redesigned/Kit/SGRGlass.h"
@@ -1471,6 +1472,21 @@ typedef struct {
 
 // A tap on a line, or VoiceOver activating it.
 - (void)seekToLine:(SGKaraokeLine *)line {
+    // Free mobile refuses seeks silently: the lines glided to the tapped one and snapped back,
+    // which read as the tap doing nothing. Say so once a launch instead, and stay put.
+    if (!SGSeekingAllowed()) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            SGLog(@"lyrics: a tapped line cannot seek, Spotify does not allow seeking on this account");
+            UIAlertController *alert = [UIAlertController
+                alertControllerWithTitle:@"Can't jump to that line"
+                                 message:@"Spotify doesn't allow seeking on Free mobile, so tapping a lyric can't move the song. That's a Premium feature."
+                          preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+            [SGTopController() presentViewController:alert animated:YES completion:nil];
+        });
+        return;
+    }
     // The line shows Delay later than the song, so its sound is that much past its start.
     NSInteger delay = SGKaraokeDelayMs();
     SGLog(@"lyrics: tapped the line at %ld-%ld ms, the clock at %.0f ms, %ld ms of delay", (long)line.start, (long)line.end, _clock, (long)delay);

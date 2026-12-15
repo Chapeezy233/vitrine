@@ -45,3 +45,6 @@ void SGGestureSetObserver(void (^observer)(SGGestureAction action));
 // Puts the double tap on `host`, the view the player's grid covers, while the switch is on; again on
 // every layout pass of the host, so taps Spotify adds later still wait for it. Main thread.
 void SGGestureAttach(UIView *host);
+// Whether Spotify lets this account seek in the track playing: NO on Free mobile, where a seek is
+// refused silently. YES until the playback controller has been seen, so nothing is blocked on a guess.
+BOOL SGSeekingAllowed(void);

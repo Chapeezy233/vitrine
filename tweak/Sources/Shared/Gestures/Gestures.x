@@ -15,6 +15,10 @@ void SGGestureSetObserver(void (^observer)(SGGestureAction action)) {
     sg_observer = [observer copy];
 }
 
+BOOL SGSeekingAllowed(void) {
+    return !sg_player || sg_player.seekingAllowed;
+}
+
 #pragma mark - what a cell does
 
 static void perform(SGGestureAction action) {
