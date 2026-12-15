@@ -319,7 +319,7 @@ static NSArray<NSNumber *> *builtInChoices(void) {
         cell.accessibilityTraits = UIAccessibilityTraitButton;
         return cell;
     }
-    SGFillCell(cell, title, subtitle, nil, nil);
+    SGFillCell(cell, title, subtitle, nil, @"textformat");
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     if (font) content.textProperties.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:font maximumPointSize:18];
     cell.contentConfiguration = content;

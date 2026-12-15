@@ -112,7 +112,7 @@ static NSString *playingLocalFile(void) {
         SGFillCell(cell, @"No imported files", nil, SGGrey(), nil);
         return cell;
     }
-    SGFillCell(cell, _files[(NSUInteger)path.row], nil, nil, nil);
+    SGFillCell(cell, _files[(NSUInteger)path.row], nil, nil, @"doc.text.fill");
     return cell;
 }
 

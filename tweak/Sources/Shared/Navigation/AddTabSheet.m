@@ -116,7 +116,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
     if (path.section == 0) {
         NSDictionary *tab = _presets[(NSUInteger)path.row];
         BOOL current = [tab[SGTabURI] isEqualToString:_draft.uri];
-        SGFillCell(cell, tab[SGTabTitle], tab[SGTabURI], nil, nil);
+        SGFillCell(cell, tab[SGTabTitle], tab[SGTabURI], nil, @"");   // its icon preview rides on the right
         cell.accessoryView = current ? SGSymbolView(@"checkmark", 15, UIImageSymbolWeightSemibold, 24) : previewOf(tab[SGTabIcon], NO, 24);
     } else {
         SGFillCell(cell, @"Enter a custom link…", nil, nil, @"link");
@@ -330,7 +330,7 @@ static void showProblem(UIViewController *page, NSString *title, NSString *messa
     NSString *name = _sections[(NSUInteger)path.section][(NSUInteger)path.row];
     BOOL symbols = _sets.selectedSegmentIndex == 1;
     BOOL current = symbols == _draft.symbols && [name isEqualToString:_draft.icon];
-    SGFillCell(cell, name, current ? @"Current icon" : nil, nil, nil);
+    SGFillCell(cell, name, current ? @"Current icon" : nil, nil, @"");   // the icon itself rides on the right
     // A preview is one of Spotify's views; setting a new accessory takes the old one off the reused cell.
     cell.accessoryView = previewOf(name, symbols, 28);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
