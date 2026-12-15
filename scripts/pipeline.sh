@@ -174,6 +174,8 @@ else
   echo "    no WidgetExtension.appex in this IPA"
 fi
 
+# The theme icons are drawn rather than committed (the push route carries text only).
+python3 "$ROOT/scripts/make-theme-icons.py" || true
 shopt -s nullglob
 ICONS=("$ROOT"/icons/*.png)
 shopt -u nullglob
