@@ -20,7 +20,7 @@
 #import "Settings/SGModPage.h"
 #import "Native/Home/Home.h"
 #import "Redesigned/Home/Home.h"
-#import "Shared/AdBlock/AdBlock.h"
+#import "Shared/Privacy/Privacy.h"
 #import "Shared/Flags/Flags.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "Shared/AutoMix/AutoMix.h"
@@ -386,8 +386,8 @@ static UIViewController *modSettingsPage(void) {
             // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
             pageRow(@"Vibrations", @"Haptics that follow the music", @"waveform",
                     ^UIViewController *{ return SGVibrationsSettingsPage(); }),
-            pageRow(@"Ads & privacy", @"Ads, upsells and tracking", @"hand.raised.fill",
-                    ^UIViewController *{ return SGAdsSettingsPage(); }),
+            pageRow(@"Privacy", @"Tracking and shared links", @"hand.raised.fill",
+                    ^UIViewController *{ return SGPrivacySettingsPage(); }),
         ]),
         SGSection(@"Advanced", @[
             pageRow(@"Labs", @"Unfinished tweaks", @"testtube.2",
