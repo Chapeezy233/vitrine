@@ -270,15 +270,9 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     SGUpdateRow *row = [self rowAt:path];
-    UITableViewCell *cell = SGDequeueCell(table, row.symbol ? @"tiled" : @"line");
-    SGFillCell(cell, row.title, row.subtitle, nil, nil);
-    if (row.symbol) {
-        UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-        content.image = SGTileImage(row.symbol);
-        content.imageToTextPadding = 14;
-        cell.contentConfiguration = content;
-    }
-    cell.separatorInset = UIEdgeInsetsMake(0, row.symbol ? 58 : 16, 0, 0);
+    UITableViewCell *cell = SGDequeueCell(table, @"row");
+    // The row's own symbol, or its title's topic for a changelog line that named none.
+    SGFillCell(cell, row.title, row.subtitle, nil, row.symbol);
     if (row.key) {
         UISwitch *toggle = [UISwitch new];
         toggle.onTintColor = SGGreen();

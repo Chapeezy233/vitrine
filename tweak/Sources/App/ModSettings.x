@@ -68,8 +68,9 @@ static UILabel *homeLabel(NSString *text, UIFont *font, UIColor *color) {
 
 static UIView *homeCard(void) {
     UIView *card = [UIView new];
-    card.backgroundColor = [UIColor colorWithWhite:1 alpha:0.06];
-    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.09].CGColor;
+    // The same dark card the sections below sit on, so the header and the menus are one design.
+    card.backgroundColor = SGCardBackground();
+    card.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.07].CGColor;
     card.layer.borderWidth = 1;
     card.layer.cornerRadius = 18;
     card.layer.cornerCurve = kCACornerCurveContinuous;

@@ -550,16 +550,17 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     BOOL hidden = [entry[SGRNavbarHidden] boolValue];
     SGFillCell(cell, entry[SGRNavbarTitle], nil, hidden ? SGGrey() : nil, nil);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    content.image = glyphFor(entry, NO);
-    content.imageProperties.tintColor = hidden ? SGGrey() : UIColor.whiteColor;
-    content.imageProperties.maximumSize = CGSizeMake(24, 24);
-    content.imageProperties.reservedLayoutSize = CGSizeMake(28, 28);
+    // The tab's own glyph on the same monochrome tile every menu row leads with, past the
+    // check circle that shows or hides the tab.
+    content.image = SGTileImageWithGlyph(glyphFor(entry, NO), hidden ? SGGrey() : UIColor.whiteColor);
+    content.imageProperties.maximumSize = CGSizeMake(32, 32);
+    content.imageProperties.reservedLayoutSize = CGSizeMake(32, 32);
     content.imageToTextPadding = 12;
     NSDirectionalEdgeInsets margins = content.directionalLayoutMargins;
     margins.leading = 52;
     content.directionalLayoutMargins = margins;
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, 52, 0, 0);
+    cell.separatorInset = UIEdgeInsetsMake(0, 52 + 32 + 12, 0, 0);
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     cell.accessibilityValue = hidden ? @"Hidden" : @"Shown";
     cell.accessibilityHint = entry[SGRNavbarURI] ? @"Opens the tab to edit it" : @"Shows or hides the tab";
