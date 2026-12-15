@@ -2,9 +2,11 @@
 #import "Privacy.h"
 
 SGModSection *SGPrivacySection(void) {
+    SGModRow *clean = SGSwitchRow(@"Clean shared links", @"Takes the tracking (si, utm) off the links you copy or share", SGKeyCleanLinks);
+    clean.appliesAtOnce = YES;   // read on each copy and share (CleanLinks.x)
     return SGSection(@"Privacy", @[
         SGWithSymbol(SGSwitchRow(@"Block telemetry", @"Spotify's own events still go out, since Recents is built from them", SGKeyBlockTelemetry), @"antenna.radiowaves.left.and.right.slash"),
-        SGWithSymbol(SGSwitchRow(@"Clean shared links", @"Takes the tracking (si, utm) off the links you copy or share", SGKeyCleanLinks), @"link"),
+        SGWithSymbol(clean, @"link"),
     ]);
 }
 

@@ -33,17 +33,15 @@ NSArray *SGLockScreenMotionRows(void) {
                                                              @"and back. It takes the place of Spotify's like and dislike buttons",
                                      SGKeyLockScreenStar);
         star.visible = ^BOOL { return SGLockScreenArtwork() != SGLockArtworkOff; };
-        return @[
-            SGChoiceRow(@"Full-screen artwork", @"The Canvas or Apple Music's animated cover, or the lyrics a line at a time. "
+        SGModRow *artwork = SGChoiceRow(@"Full-screen artwork", @"The Canvas or Apple Music's animated cover, or the lyrics a line at a time. "
                                                  @"Every song puts the cover over a moving blur of it where a song has neither. "
                                                  @"Moving artwork with lyrics puts the lines over the Canvas or animated cover",
                         SGKeyLockScreenArtwork, @[@"Off", @"Moving artwork", @"Lyrics", @"Every song", @"Moving artwork with lyrics"],
-                        SGLockArtworkOff),
-            style,
-            star,
-            sources,
-            lowData,
-        ];
+                        SGLockArtworkOff);
+        // Read on every track (LockScreenMotion.x, LyricsArtwork.x), so none of these
+        // waits for a restart, whatever the page's intro says for its other rows.
+        for (SGModRow *row in @[artwork, style, star, sources, lowData]) row.appliesAtOnce = YES;
+        return @[artwork, style, star, sources, lowData];
     }
     return @[SGLockScreenArtworkNeedsRow()];
 }

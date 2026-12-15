@@ -53,6 +53,7 @@ static void offerRestart(BOOL on) {
 // been accepted, which restarts Spotify at once, so the switch never reads on for a look that is not coming.
 static SGModRow *untestedRow(void) {
     SGModRow *row = SGOptionRow(@"Redesigned UI", [NSString stringWithFormat:@"Untested on iOS %@", UIDevice.currentDevice.systemVersion], SGKeyRedesignUntested);
+    row.offersOwnRestart = YES;   // its handler below offers the restart itself
     row.info = SGRedesignedUIInfo;
     row.changed = ^(BOOL on) {
         if (!on) {
@@ -77,6 +78,7 @@ static SGModRow *untestedRow(void) {
 SGModRow *SGRedesignedUIRow(void) {
     if (!SGRedesignAvailable()) return untestedRow();
     SGModRow *redesign = SGOptionRow(@"Redesigned UI", nil, SGKeyRedesign);
+    redesign.offersOwnRestart = YES;   // offerRestart below is its prompt
     redesign.info = SGRedesignedUIInfo;
     redesign.changed = ^(BOOL on) {
         SGSetRedesignedUI(on);
