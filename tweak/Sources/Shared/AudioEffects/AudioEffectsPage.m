@@ -228,6 +228,7 @@ static UIFont *tabular(UIFont *font) {
 
 @implementation SGDSPSliderCell {
     SGDSPRow *_row;
+    UIImageView *_tile;
     UILabel *_title, *_value;
     SGDSPSlider *_slider;
     double _shown;
@@ -237,6 +238,8 @@ static UIFont *tabular(UIFont *font) {
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
+    _tile = [UIImageView new];
+    _tile.isAccessibilityElement = NO;
     _title = [UILabel new];
     _title.textColor = UIColor.whiteColor;
     _title.isAccessibilityElement = NO;
@@ -248,12 +251,13 @@ static UIFont *tabular(UIFont *font) {
     _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.16];
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     [_slider addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-    for (UIView *view in @[_title, _value, _slider]) [self.contentView addSubview:view];
+    for (UIView *view in @[_tile, _title, _value, _slider]) [self.contentView addSubview:view];
     return self;
 }
 
 - (void)showRow:(SGDSPRow *)row {
     _row = row;
+    _tile.image = SGTileImage(SGSymbolForTitle(row.title));
     SGDSPRange range = SGDSPRangeFor(row.key);
     NSInteger count = range.step > 0 ? (NSInteger)lround((range.max - range.min) / range.step) : 0;
     _detents = count > 0 && count <= 24;
@@ -279,8 +283,12 @@ static UIFont *tabular(UIFont *font) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width, side = 16;
-    CGFloat y = SGLayOutSliderText(_title, _value, nil, side, 12, width - 2 * side);
-    _slider.frame = CGRectMake(side, y + 6, width - 2 * side, 28);
+    // The icon tile leads, as on every other row; text and slider line up beside it.
+    _tile.frame = CGRectMake(side, 12, 32, 32);
+    CGFloat x = side + 32 + 12;
+    CGFloat y = SGLayOutSliderText(_title, _value, nil, x, 12, width - x - side);
+    _slider.frame = CGRectMake(x, y + 6, width - x - side, 28);
+    self.separatorInset = UIEdgeInsetsMake(0, SGTileRowInset, 0, 0);
 }
 
 - (void)moved {
@@ -530,8 +538,9 @@ static UIFont *tabular(UIFont *font) {
     // The heads, the values and the errors size themselves; a nil row would read as a slider.
     SGDSPRow *row = [self rowAt:path];
     if (!row) return UITableViewAutomaticDimension;
-    // As SGDSPSliderCell lays it out: its text at the cell's width, which the table's margins inset, less 16pt sides.
-    CGFloat text = table.bounds.size.width - table.layoutMargins.left - table.layoutMargins.right - 32;
+    // As SGDSPSliderCell lays it out: its text at the cell's width, which the table's margins
+    // inset, less the icon tile and the 16pt sides.
+    CGFloat text = table.bounds.size.width - table.layoutMargins.left - table.layoutMargins.right - 76;
     if (row.kind == SGDSPRowSlider) return 12 + SGSliderTextHeight(row.title, nil, text) + 6 + 28 + 10;
     if (row.kind == SGDSPRowCurve) return [SGDSPCurveView heightForKey:row.key];
     return UITableViewAutomaticDimension;
@@ -546,10 +555,9 @@ static UIFont *tabular(UIFont *font) {
     return toggle;
 }
 
-// A row with no symbol, so its line fits beside the switch or chevron.
+// An effect's head row, its icon picked from its title like every other menu row.
 - (void)fillHead:(UITableViewCell *)cell title:(NSString *)title subtitle:(NSString *)subtitle {
     SGFillCell(cell, title, subtitle.length ? subtitle : nil, nil, nil);
-    cell.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
@@ -626,7 +634,6 @@ static UIFont *tabular(UIFont *font) {
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     content.secondaryTextProperties.color = SGRed();
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, 48, 0, 0);
     return cell;
 }
 
