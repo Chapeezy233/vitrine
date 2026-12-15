@@ -51,7 +51,10 @@ jobs:
           command: |
             brew install make dpkg ldid
             python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
-            echo 'export PATH="$(python3 -m site --user-base)/bin:$PATH"' >> "$BASH_ENV"
+            # Resolve the path once, here: a command substitution inside $BASH_ENV would run in every shell
+            # (and loop through pyenv's python3 shim, which is itself a bash script that sources $BASH_ENV).
+            USER_BIN="$(python3 -m site --user-base)/bin"
+            printf 'export PATH="%s:$PATH"\n' "$USER_BIN" >> "$BASH_ENV"
       - run:
           name: Download IPA
           command: |
