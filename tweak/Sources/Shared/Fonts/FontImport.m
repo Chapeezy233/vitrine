@@ -215,6 +215,7 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
 @implementation SGFontPage {
     NSArray<NSString *> *_families;
     UIView *_footer;
+    BOOL _restartPrompted;   // this visit has had its restart offer (an import offers its own)
 }
 
 - (instancetype)init {
@@ -248,6 +249,12 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontYou
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self refresh];
+}
+
+// Leaving for good ends the visit, so the next entry may offer a restart again.
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isMovingFromParentViewController || self.isBeingDismissed) _restartPrompted = NO;
 }
 
 - (void)refresh {
@@ -335,6 +342,7 @@ static NSArray<NSNumber *> *builtInChoices(void) {
 
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
+    NSString *before = chosenLabel();
     if (path.section == SGFontBuiltIn) {
         SGSetInt(SGKeyAppFont, builtInChoices()[(NSUInteger)path.row].integerValue);
     } else if (path.section == SGFontMore) {
@@ -344,10 +352,15 @@ static NSArray<NSNumber *> *builtInChoices(void) {
         SGSetInt(SGKeyAppFont, SGAppFontCustom);
     } else {
         __weak SGFontPage *page = self;
-        pickFont(^{ [page refresh]; });
+        pickFont(^{ [page refresh]; });   // the import's own alert offers the restart
         return;
     }
     [table reloadData];
+    // The footer: a font choice takes over when Spotify starts again.
+    if (!_restartPrompted && ![before isEqualToString:chosenLabel()]) {
+        _restartPrompted = YES;
+        SGPresentRestartPrompt(self, @"Font");
+    }
 }
 
 // Swiping the imported family away deletes its files; Default comes back if it was the choice.

@@ -309,10 +309,15 @@ static NSArray<NSString *> *backgroundNotes(void) {
 }
 
 - (void)backgroundPicked {
-    SGSetInt(SGRKeyPlayerBackground, self.backgrounds.selectedSegmentIndex);
+    NSInteger kind = self.backgrounds.selectedSegmentIndex;
+    SGSetInt(SGRKeyPlayerBackground, kind);
     [self.showcase reloadBackgroundAnimated:YES];
     [self showNote];
     [self refreshVisibility];
+    // Fluid, Animated and Visualizer change with the next song; Still and Colors are a field
+    // of another kind, made once a launch, so picking one offers the restart.
+    if (kind == SGRPlayerBackgroundStill || kind == SGRPlayerBackgroundColours)
+        [self noteRestartChange:@"Background"];
 }
 
 @end
@@ -320,9 +325,11 @@ static NSArray<NSString *> *backgroundNotes(void) {
 // One of Fluid's settings on a slider, written out with `unit` after the number.
 static SGModRow *fluidSlider(NSString *title, SGRFluidSetting setting, NSString *unit) {
     SGRFluidLimits l = SGRFluidLimitsOf(setting);
-    return SGSliderRow(title, nil, l.least, l.most, l.step, ^double { return SGRFluidValue(setting); },
+    SGModRow *row = SGSliderRow(title, nil, l.least, l.most, l.step, ^double { return SGRFluidValue(setting); },
                        ^(double value) { SGRSetFluidValue(setting, lround(value)); },
                        ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%@", value, unit]; });
+    row.appliesAtOnce = YES;   // the card and the player follow each step (SGRFluid.h)
+    return row;
 }
 
 UIViewController *SGRPlayerSettingsPage(NSArray *more) {
@@ -333,8 +340,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     backgrounds.apportionsSegmentWidthsByContent = YES;
 
     SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData);
+    lowData.appliesAtOnce = YES;   // read on each artwork request
     lowData.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
     SGModRow *sources = SGMotionSourcesRow();
+    sources.appliesAtOnce = YES;
     sources.visible = lowData.visible;
 
     __block __weak UITableViewController *weakPage;
@@ -364,6 +373,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     // on the field's layout); Still and Colors are a field of another kind, made once a launch (PlayerField.x).
     NSString *footer = @"Fluid, Animated and Visualizer change with the next song. Still, Colors and Hide on the player apply after you restart Spotify.";
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];
+    page.needsRestart = YES;   // the footer: Still, Colors and Hide on the player need one
     weakPage = page;
     page.showcase = showcase;
     page.backgrounds = backgrounds;
