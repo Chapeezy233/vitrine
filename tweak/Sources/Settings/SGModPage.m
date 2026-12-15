@@ -433,6 +433,7 @@ static UIFont *tabular(UIFont *font) {
 
 @implementation SGModSliderCell {
     SGModRow *_row;
+    UIImageView *_tile;
     UILabel *_title, *_subtitle, *_value;
     SGModSlider *_slider;
     double _shown;
@@ -441,14 +442,17 @@ static UIFont *tabular(UIFont *font) {
 
 static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSliderBottom = 10;
 
-// The text is as tall as Dynamic Type makes it at the cell's width, less its 16pt sides.
+// The text is as tall as Dynamic Type makes it at the cell's width, less the icon tile and
+// the 16pt sides, the width -layoutSubviews gives it.
 + (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width {
-    return kSliderTop + SGSliderTextHeight(row.title, row.subtitle, width - 32) + kSliderGap + kSliderHeight + kSliderBottom;
+    return kSliderTop + SGSliderTextHeight(row.title, row.subtitle, width - 76) + kSliderGap + kSliderHeight + kSliderBottom;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
+    _tile = [UIImageView new];
+    _tile.isAccessibilityElement = NO;
     _title = [UILabel new];
     _title.textColor = UIColor.whiteColor;
     _title.isAccessibilityElement = NO;
@@ -463,12 +467,14 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
     _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.16];
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     [_slider addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
-    for (UIView *view in @[_title, _subtitle, _value, _slider]) [self.contentView addSubview:view];
+    for (UIView *view in @[_tile, _title, _subtitle, _value, _slider]) [self.contentView addSubview:view];
     return self;
 }
 
 - (void)showRow:(SGModRow *)row {
     _row = row;
+    // The same icon tile every other row leads with, the row's own symbol or its title's topic.
+    _tile.image = SGTileImage(row.symbol ?: SGSymbolForTitle(row.title));
     _slider.enabled = YES;   // a row waiting on a switch turns it off again (showWaiting)
     _slider.userInteractionEnabled = YES;
     NSInteger count = row.step > 0 ? (NSInteger)lround((row.maximum - row.minimum) / row.step) : 0;
@@ -499,8 +505,13 @@ static const CGFloat kSliderTop = 12, kSliderGap = 6, kSliderHeight = 28, kSlide
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width, side = 16;
-    CGFloat y = SGLayOutSliderText(_title, _value, _subtitle, side, kSliderTop, width - 2 * side);
-    _slider.frame = CGRectMake(side, y + kSliderGap, width - 2 * side, kSliderHeight);
+    // The tile leads, the text and the slider run beside and under it, lined up with the
+    // titles of the rows above and below.
+    _tile.frame = CGRectMake(side, kSliderTop, 32, 32);
+    CGFloat x = side + 32 + 12;
+    CGFloat y = SGLayOutSliderText(_title, _value, _subtitle, x, kSliderTop, width - x - side);
+    _slider.frame = CGRectMake(x, y + kSliderGap, width - x - side, kSliderHeight);
+    self.separatorInset = UIEdgeInsetsMake(0, SGTileRowInset, 0, 0);
 }
 
 - (void)moved {
@@ -572,6 +583,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = title;
+    _tiles = YES;   // every menu's rows lead with their icon tile, as the main page's do
     _sections = sections;
     _shown = [self rowsToShow];
     _intro = intro ? SGNote(intro) : nil;
@@ -748,7 +760,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     [lean startAnimation];
 }
 
-// The row a switch or an ⓘ belongs to, by the cell it sits in: rows coming and going move the rows under
+// The row a switch or an info button belongs to, by the cell it sits in: rows coming and going move the rows under
 // them, so a position remembered when the cell was made may be stale.
 - (NSIndexPath *)pathOf:(UIView *)control {
     UIView *view = control;
@@ -903,15 +915,17 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     }
     // A checked row's cells set their own accessory and traits, which no other row resets.
     UITableViewCell *cell = SGDequeueCell(table, row.checked ? @"checked" : @"row");
+    // SGFillCell leads the row with its icon tile: the row's own symbol where its page set
+    // one, its title's topic where it did not, a warning row's in red.
     SGFillCell(cell, row.title, row.subtitle, row.color, row.symbol);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     if (SGAccessibilityTextSize() && row.value) content.secondaryText = stackedValue(row);
     if (row.color) content.secondaryTextProperties.color = row.color;
-    BOOL tile = row.symbol && !row.color && self.tiles;
-    if (tile) content.image = row.tint ? SGTileImageTinted(row.symbol, row.tint) : SGTileImage(row.symbol);
-    else if (!row.color) content.image = nil;
+    if (!self.tiles) {
+        content.image = nil;
+        cell.separatorInset = UIEdgeInsetsMake(0, 16, 0, 0);
+    }
     cell.contentConfiguration = content;
-    cell.separatorInset = UIEdgeInsetsMake(0, tile ? SGTileRowInset : row.symbol && row.color ? 48 : 16, 0, 0);
 
     if (row.key) {
         BOOL locked = flagRowLocked(row);
@@ -1015,7 +1029,7 @@ static void showWaiting(UITableViewCell *cell, BOOL waiting, NSString *switchTit
     return button;
 }
 
-// The ⓘ to the left of the switch (or of a choice's name and chevron), the gray of a subtitle, 30pt across
+// The info button to the left of the switch (or of a choice's name and chevron), the gray of a subtitle, 30pt across
 // so it is easy to hit next to it.
 - (UIView *)infoButtonBeside:(UIView *)toggle {
     UIButton *info = [UIButton buttonWithType:UIButtonTypeSystem];

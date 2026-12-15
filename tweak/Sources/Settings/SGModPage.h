@@ -27,7 +27,7 @@
 @property (nonatomic) BOOL glows;
 // The switch shows the opposite of what is stored under its key (SGShownRow).
 @property (nonatomic) BOOL inverted;
-// An ⓘ button beside the row's switch, whose tap reads this out under the row's title.
+// An info button beside the row's switch, whose tap reads this out under the row's title.
 @property (nonatomic, copy) NSString *info;
 // The row shows only while this answers YES, asked again whenever a switch on the page is flipped, the
 // page comes back from a choice's list or it is told to (-refreshVisibility): the row fades in or out where
@@ -68,7 +68,8 @@
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Asks every row's `visible` again, after something other than a switch on the page changed what it reads.
 - (void)refreshVisibility;
-// Rows draw their symbol on a tile; off, the default, they show none. Mod Settings' main page has them.
+// Rows lead with their icon tile, on every page by default; a page that turns this off draws
+// bare rows. A row with no symbol of its own gets one from its title (SGSymbolForTitle).
 @property (nonatomic) BOOL tiles;
 // Mod Settings' home header (title, search, the Redesigned UI hero card and the quick-access
 // grid), drawn above the sections in place of the intro note. Set before the page is shown.

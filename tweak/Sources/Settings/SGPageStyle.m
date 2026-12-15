@@ -64,8 +64,302 @@ CGFloat SGLayOutSliderText(UILabel *title, UILabel *value, UILabel *subtitle, CG
 
 UIFont *SGSpotifyListFont(void) { return sg_spotifyFont ?: [UIFont systemFontOfSize:13 weight:UIFontWeightBold]; }
 
+
+// The icon a settings row carries when its page set none. Rows are built in a dozen feature
+// folders and most never named a symbol, so the topic is read off the title here, in the one
+// place every menu draws through, instead of hand-editing every row. First match wins, so the
+// specific phrases sit above the general words they contain ("hide ads" over "hide", "cover art"
+// over "artist", "playlist" over "play"). Every name shipped by iOS 16.1, the native floor.
+NSString *SGSymbolForTitle(NSString *title) {
+    NSString *name = title.lowercaseString ?: @"";
+    static NSArray<NSArray<NSString *> *> *topics;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        topics = @[
+            // Warnings and the rows that say something is wrong or missing.
+            @[@"lock screen cannot", @"lock.slash"],
+            @[@"is injected", @"exclamationmark.triangle.fill"],
+            @[@"is off in ios", @"exclamationmark.triangle.fill"],
+            @[@"missing from this install", @"exclamationmark.triangle.fill"],
+            @[@"without the app changes", @"exclamationmark.triangle.fill"],
+            @[@"not applied", @"exclamationmark.triangle.fill"],
+            @[@"left files behind", @"folder"],
+            @[@"signed until", @"clock.badge.exclamationmark"],
+            // Ads, upsells, privacy.
+            @[@"hide ads", @"speaker.slash"],
+            @[@"block the ad", @"speaker.slash"],
+            @[@"ad and upsell", @"flag"],
+            @[@"upsell", @"bell.slash"],
+            @[@"promo", @"bell.slash"],
+            @[@"tip", @"bell.slash"],
+            @[@"nudge", @"bell.slash"],
+            @[@"telemetry", @"hand.raised.fill"],
+            @[@"tracking", @"hand.raised.fill"],
+            @[@"privacy", @"hand.raised.fill"],
+            @[@"clean shared links", @"link"],
+            // Appearance.
+            @[@"amoled", @"moon.fill"],
+            @[@"accent", @"eyedropper"],
+            @[@"gradient", @"paintpalette.fill"],
+            @[@"appearance", @"paintpalette.fill"],
+            @[@"theme", @"paintpalette.fill"],
+            @[@"color behind", @"paintpalette.fill"],
+            @[@"follow the cover", @"photo.on.rectangle"],
+            @[@"cover art", @"photo.on.rectangle"],
+            @[@"cover artwork", @"photo.on.rectangle"],
+            @[@"animated covers", @"photo.on.rectangle"],
+            @[@"artwork", @"photo.on.rectangle"],
+            @[@"canvas", @"photo.on.rectangle"],
+            @[@"app icon", @"square.grid.2x2.fill"],
+            @[@"font", @"textformat"],
+            @[@"text size", @"textformat.size"],
+            @[@"text sizes", @"textformat.size"],
+            @[@"glass header", @"rectangle.tophalf.inset.filled"],
+            @[@"glass lyrics", @"quote.bubble.fill"],
+            @[@"redesigned", @"sparkles"],
+            @[@"home look", @"house.fill"],
+            @[@"style", @"paintbrush.fill"],
+            @[@"look", @"paintpalette.fill"],
+            // Lyrics and Sing.
+            @[@"karaoke", @"music.mic"],
+            @[@"spatial voice", @"person.wave.2.fill"],
+            @[@"voice model", @"waveform"],
+            @[@"voice recording", @"mic.fill"],
+            @[@"microphone", @"mic.fill"],
+            @[@"romanized", @"character.phonetic"],
+            @[@"translation", @"character.bubble"],
+            @[@"translate", @"character.bubble"],
+            @[@"line meanings", @"text.bubble"],
+            @[@"lyrics", @"quote.bubble.fill"],
+            @[@"sing", @"music.mic"],
+            // Player and playback.
+            @[@"blocked artist", @"person.crop.circle.badge.xmark"],
+            @[@"skip blocked", @"person.crop.circle.badge.xmark"],
+            @[@"block from", @"person.crop.circle.badge.xmark"],
+            @[@"lossless", @"opticaldisc"],
+            @[@"automix", @"arrow.triangle.merge"],
+            @[@"crossfade", @"arrow.triangle.merge"],
+            @[@"shuffle", @"shuffle"],
+            @[@"repeat", @"repeat"],
+            @[@"queue", @"text.line.first.and.arrowtriangle.forward"],
+            @[@"switch to video", @"play.rectangle.fill"],
+            @[@"video", @"play.rectangle.fill"],
+            @[@"now playing bar", @"rectangle.bottomthird.inset.filled"],
+            @[@"mini player", @"rectangle.bottomthird.inset.filled"],
+            @[@"progress bar", @"slider.horizontal.3"],
+            @[@"progress slider", @"slider.horizontal.3"],
+            @[@"connect", @"antenna.radiowaves.left.and.right"],
+            @[@"device button", @"antenna.radiowaves.left.and.right"],
+            @[@"dj", @"sparkles"],
+            @[@"player", @"play.fill"],
+            @[@"controls", @"slider.horizontal.3"],
+            @[@"volume", @"speaker.wave.3.fill"],
+            // Gestures, haptics, the lock screen.
+            @[@"airpods", @"airpods"],
+            @[@"head gesture", @"airpods"],
+            @[@"nod and shake", @"airpods"],
+            @[@"gesture", @"hand.tap.fill"],
+            @[@"double tap", @"hand.tap.fill"],
+            @[@"chime", @"bell.fill"],
+            @[@"haptic", @"waveform"],
+            @[@"vibration", @"waveform"],
+            @[@"live activity", @"iphone"],
+            @[@"lock screen", @"lock.iphone"],
+            // Screens and content.
+            @[@"home", @"house.fill"],
+            @[@"library", @"books.vertical.fill"],
+            @[@"playlist", @"music.note.list"],
+            @[@"album", @"square.stack.fill"],
+            @[@"artist", @"music.mic"],
+            @[@"concert", @"ticket.fill"],
+            @[@"live event", @"ticket.fill"],
+            @[@"merch", @"bag.fill"],
+            @[@"comment", @"bubble.left.and.bubble.right.fill"],
+            @[@"chat", @"bubble.left.and.bubble.right.fill"],
+            @[@"shortcuts", @"square.grid.2x2.fill"],
+            @[@"top picks", @"star.fill"],
+            @[@"popular", @"flame.fill"],
+            @[@"recommendations", @"sparkles"],
+            @[@"suggestions", @"sparkles"],
+            @[@"you might also like", @"sparkles"],
+            @[@"fans also like", @"person.2.fill"],
+            @[@"follow", @"person.badge.plus"],
+            @[@"verified", @"checkmark.seal.fill"],
+            @[@"monthly listeners", @"person.2.fill"],
+            @[@"credits", @"doc.text.fill"],
+            @[@"description", @"doc.text.fill"],
+            @[@"about the artist", @"person.crop.circle.fill"],
+            @[@"explore", @"safari.fill"],
+            @[@"search", @"magnifyingglass"],
+            @[@"tab bar", @"rectangle.bottomthird.inset.filled"],
+            @[@"navbar", @"rectangle.bottomthird.inset.filled"],
+            @[@"tab", @"rectangle.bottomthird.inset.filled"],
+            @[@"cards from", @"rectangle.stack.fill"],
+            @[@"card", @"rectangle.stack.fill"],
+            @[@"pills", @"capsule.fill"],
+            @[@"filter", @"line.3.horizontal.decrease"],
+            @[@"sort", @"arrow.up.arrow.down"],
+            @[@"recents", @"clock.arrow.circlepath"],
+            @[@"history", @"clock.arrow.circlepath"],
+            @[@"listening", @"chart.bar.fill"],
+            @[@"stats", @"chart.bar.fill"],
+            @[@"plays", @"play.fill"],
+            @[@"total", @"chart.bar.fill"],
+            @[@"like", @"heart.fill"],
+            @[@"save button", @"bookmark.fill"],
+            @[@"add to", @"plus.circle.fill"],
+            @[@"share", @"square.and.arrow.up"],
+            @[@"more options", @"ellipsis.circle.fill"],
+            @[@"options sheet", @"ellipsis.circle.fill"],
+            @[@"menu", @"ellipsis.circle.fill"],
+            // Audio effects and sound.
+            @[@"equalizer", @"slider.vertical.3"],
+            @[@"graphic eq", @"slider.vertical.3"],
+            @[@"autoeq", @"headphones"],
+            @[@"headphones", @"headphones"],
+            @[@"bass", @"speaker.wave.3.fill"],
+            @[@"reverb", @"waveform"],
+            @[@"convolver", @"waveform"],
+            @[@"crossfeed", @"headphones"],
+            @[@"stereo", @"speaker.wave.3.fill"],
+            @[@"analog modeling", @"waveform"],
+            @[@"compander", @"waveform"],
+            @[@"limiter", @"waveform"],
+            @[@"gain", @"waveform"],
+            @[@"drive", @"waveform"],
+            @[@"width", @"arrow.left.and.right"],
+            @[@"impulse response", @"doc.fill"],
+            @[@"ddc", @"doc.fill"],
+            @[@"script", @"doc.text.fill"],
+            @[@"liveprog", @"doc.text.fill"],
+            @[@"preset", @"slider.horizontal.3"],
+            @[@"effects", @"slider.vertical.3"],
+            @[@"room", @"house.fill"],
+            @[@"response", @"waveform.path.ecg"],
+            @[@"optimization", @"gauge.with.dots.needle.67percent"],
+            @[@"output", @"speaker.wave.3.fill"],
+            // Files, keys, downloads.
+            @[@"api key", @"key.fill"],
+            @[@"key", @"key.fill"],
+            @[@"local files", @"folder.fill"],
+            @[@"imported lrc", @"doc.text.fill"],
+            @[@"lrc", @"doc.text.fill"],
+            @[@"download", @"arrow.down.circle.fill"],
+            @[@"import", @"square.and.arrow.down"],
+            @[@"export", @"square.and.arrow.up"],
+            @[@"save current", @"square.and.arrow.down"],
+            @[@"file", @"doc.fill"],
+            @[@"sources", @"list.bullet"],
+            @[@"source", @"list.bullet"],
+            // The mod itself.
+            @[@"what's new", @"sparkles"],
+            @[@"updates", @"arrow.clockwise"],
+            @[@"include betas", @"arrow.clockwise"],
+            @[@"prepare after updates", @"arrow.clockwise"],
+            @[@"licenses", @"doc.text.fill"],
+            @[@"welcome tour", @"map.fill"],
+            @[@"github", @"chevron.left.forwardslash.chevron.right"],
+            @[@"link", @"link"],
+            @[@"icon", @"square.grid.2x2.fill"],
+            @[@"labs", @"testtube.2"],
+            @[@"flag", @"flag.fill"],
+            @[@"version", @"info.circle.fill"],
+            @[@"status", @"info.circle.fill"],
+            @[@"about", @"info.circle.fill"],
+            @[@"diagnostics", @"stethoscope"],
+            @[@"counters", @"chart.bar.fill"],
+            @[@"signed", @"clock.fill"],
+            @[@"spotify", @"music.note"],
+            @[@"vitrine", @"sparkles"],
+            @[@"eeveespotify", @"exclamationmark.triangle.fill"],
+            @[@"model", @"cpu"],
+            @[@"runs on", @"cpu"],
+            @[@"back in front", @"person.wave.2.fill"],
+            @[@"vocals", @"mic.fill"],
+            @[@"creator", @"person.2.fill"],
+            @[@"collaborators", @"person.2.fill"],
+            @[@"featuring", @"person.2.fill"],
+            @[@"denser rows", @"list.bullet"],
+            @[@"discovered on", @"safari.fill"],
+            @[@"eq,", @"slider.vertical.3"],
+            @[@"everything else", @"ellipsis.circle.fill"],
+            @[@"in the background", @"moon.zzz.fill"],
+            @[@"martini", @"sparkles"],
+            @[@"pull to refresh", @"arrow.clockwise"],
+            @[@"reduce interventions", @"bell.slash"],
+            @[@"reactions", @"heart.fill"],
+            @[@"simulate word timing", @"clock.fill"],
+            @[@"songdna", @"waveform"],
+            @[@"switch with the star", @"star.fill"],
+            @[@"thinking states", @"sparkles"],
+            @[@"track info", @"music.note"],
+            @[@"unfinished", @"testtube.2"],
+            @[@"wdl", @"doc.text.fill"],
+            @[@"libbs2b", @"doc.text.fill"],
+            @[@"more", @"ellipsis.circle.fill"],
+            // Timing, strength and the other sliders.
+            @[@"delay", @"clock.fill"],
+            @[@"length", @"clock.fill"],
+            @[@"blend", @"clock.fill"],
+            @[@"fade", @"clock.fill"],
+            @[@"release", @"clock.fill"],
+            @[@"countdown", @"timer"],
+            @[@"one minute", @"timer"],
+            @[@"distance", @"ruler.fill"],
+            @[@"strength", @"gauge.with.dots.needle.67percent"],
+            @[@"sensitivity", @"gauge.with.dots.needle.67percent"],
+            @[@"amount", @"gauge.with.dots.needle.67percent"],
+            @[@"threshold", @"gauge.with.dots.needle.67percent"],
+            @[@"heat", @"thermometer.high"],
+            @[@"memory warnings", @"memorychip.fill"],
+            @[@"snake", @"gamecontroller.fill"],
+            @[@"try it", @"play.fill"],
+            @[@"teach", @"hand.tap.fill"],
+            @[@"hold and drag", @"hand.tap.fill"],
+            @[@"expand", @"arrow.up.left.and.arrow.down.right"],
+            @[@"resize", @"arrow.up.left.and.arrow.down.right"],
+            @[@"animation", @"wand.and.stars"],
+            @[@"transition", @"wand.and.stars"],
+            @[@"blur", @"drop.fill"],
+            @[@"glowing", @"sparkles"],
+            @[@"plain checkmark", @"checkmark.circle.fill"],
+            @[@"checkmark", @"checkmark.circle.fill"],
+            // Show and hide, the general words last.
+            @[@"hide", @"eye.slash.fill"],
+            @[@"show", @"eye.fill"],
+            @[@"appears on", @"eye.fill"],
+            @[@"reset", @"trash.fill"],
+            @[@"erase", @"trash.fill"],
+            @[@"forget", @"trash.fill"],
+            @[@"remove", @"trash.fill"],
+            @[@"start over", @"arrow.uturn.backward"],
+            @[@"use spotify's order", @"arrow.uturn.backward"],
+            @[@"add a", @"plus.circle.fill"],
+            @[@"add", @"plus.circle.fill"],
+            @[@"none", @"circle"],
+            @[@"nothing", @"circle"],
+            @[@"no one", @"person.crop.circle"],
+            @[@"no files", @"folder"],
+            @[@"no imported", @"doc"],
+            @[@"no headphones", @"headphones"],
+        ];
+    });
+    for (NSArray<NSString *> *topic in topics)
+        if ([name containsString:topic[0]]) return topic[1];
+    return @"slider.horizontal.3";
+}
+
+// A symbol this iOS does not have (a name from a newer system, a typo in a page) draws the
+// fallback instead of leaving a blank tile or a hole where the icon should be.
+static UIImage *symbolImage(NSString *name, CGFloat size, UIImageSymbolWeight weight) {
+    UIImageSymbolConfiguration *config =
+        [UIImageSymbolConfiguration configurationWithPointSize:size weight:weight];
+    UIImage *image = name.length ? [UIImage systemImageNamed:name withConfiguration:config] : nil;
+    return image ?: [UIImage systemImageNamed:@"slider.horizontal.3" withConfiguration:config];
+}
+
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box) {
-    UIImage *image = [UIImage systemImageNamed:name withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:size weight:weight]];
+    UIImage *image = symbolImage(name, size, weight);
     UIImageView *view = [[UIImageView alloc] initWithImage:image];
     view.tintColor = UIColor.whiteColor;
     view.contentMode = UIViewContentModeCenter;
@@ -161,32 +455,42 @@ UIColor *SGRed(void) { return [UIColor colorWithRed:0xFF / 255.0 green:0x45 / 25
 UIColor *SGPageBackground(void) { return UIColor.blackColor; }
 UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x16 / 255.0 green:0x16 / 255.0 blue:0x18 / 255.0 alpha:1]; }
 
-// 29pt with a 7pt continuous corner and the glyph at 16pt, the size Settings draws its own; a row's title
-// starts 13pt after it, as before the tiles grew, so the pages' own separator insets still line up.
-const CGFloat SGTileRowInset = 16 + 29 + 13;
+// 32pt with a 9pt continuous corner and the glyph at 17pt; a row's title starts 12pt after it,
+// so the separator under a card's rows lines up with the titles, not the tiles.
+const CGFloat SGTileRowInset = 16 + 32 + 12;
+static const CGFloat kTileSide = 32;
 
-UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
-    UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
-    CGRect box = CGRectMake(0, 0, 29, 29);
-    // One monochrome tile for every row, whatever color the row asked for: the menu reads as one
-    // surface with white SF Symbol icons, not a rainbow of Settings tiles.
-    (void)color;
-    color = [UIColor colorWithWhite:1 alpha:0.10];
+// One monochrome tile for every row: a white SF Symbol on a white-10% rounded square, whatever
+// color the row asked for, so every menu reads as one surface and not a rainbow of Settings
+// tiles. A row that carries a color of its own (a warning, a link, a source that is off) tints
+// its glyph and the tile under it instead, so the color still says what it said.
+static UIImage *tileImage(UIImage *glyph, UIColor *glyphColor, UIColor *tileColor) {
+    CGRect box = CGRectMake(0, 0, kTileSide, kTileSide);
+    UIImage *tinted = [glyph imageWithTintColor:glyphColor ?: UIColor.whiteColor
+                                  renderingMode:UIImageRenderingModeAlwaysOriginal];
     UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [color setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:7] fill];
+        [(tileColor ?: [UIColor colorWithWhite:1 alpha:0.10]) setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:9] fill];
         // A wide glyph is fitted inside the square's padding rather than over its edge.
-        CGSize size = glyph.size;
-        CGFloat fit = MIN(1, MIN(21 / size.width, 21 / size.height));
+        CGSize size = tinted.size;
+        CGFloat fit = size.width && size.height ? MIN(1, MIN(23 / size.width, 23 / size.height)) : 1;
         size = CGSizeMake(size.width * fit, size.height * fit);
-        [glyph drawInRect:CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height)];
+        [tinted drawInRect:CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height)];
     }];
     return [tile imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
+UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
+    (void)color;   // monochrome on purpose, see above
+    return tileImage(symbolImage(symbol, 17, UIImageSymbolWeightMedium), nil, nil);
+}
+
 UIImage *SGTileImage(NSString *symbol) {
-    return SGTileImageTinted(symbol, [UIColor colorWithRed:0x8E / 255.0 green:0x8E / 255.0 blue:0x93 / 255.0 alpha:1]);
+    return SGTileImageTinted(symbol, nil);
+}
+
+UIImage *SGTileImageWithGlyph(UIImage *glyph, UIColor *glyphColor) {
+    return tileImage(glyph ?: symbolImage(nil, 17, UIImageSymbolWeightMedium), glyphColor, nil);
 }
 
 UIImageView *SGChevronView(void) {
@@ -198,8 +502,11 @@ UIImageView *SGChevronView(void) {
 CGFloat SGSectionHeaderHeight(void) { return MAX(38, ceil(SGSubtitleFont().lineHeight) + 14); }
 const CGFloat SGSectionGap = 20;
 
-// Every page below draws the same row: a 13pt white title over an 11pt gray subtitle in Spotify's typeface,
-// with an optional symbol in the leading slot.
+// Every page below draws the same row: a white title over a gray subtitle in Spotify's typeface,
+// led by its icon tile. A row whose page named no symbol gets one from its title, so no menu has
+// a bare row in it; an empty symbolName is a row that already carries its own picture (a tab
+// icon's preview, the name field of Add a Tab) and keeps the slot for it. A row with no title
+// at all is a field wearing a cell, and gets no tile either.
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = title;
@@ -209,16 +516,21 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
     content.secondaryTextProperties.font = SGSubtitleFont();
     content.secondaryTextProperties.color = SGGrey();
     content.textToSecondaryTextVerticalPadding = 2;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(13, 16, 13, 16);
-    if (symbolName) {
-        content.image = [UIImage systemImageNamed:symbolName withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular]];
-        content.imageProperties.tintColor = color ?: UIColor.whiteColor;
-        content.imageToTextPadding = 13;
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
+    BOOL tiled = title.length && !(symbolName && !symbolName.length);
+    if (tiled) {
+        NSString *symbol = symbolName.length ? symbolName : SGSymbolForTitle(title);
+        content.image = tileImage(symbolImage(symbol, 17, UIImageSymbolWeightMedium), color,
+                                  color ? [color colorWithAlphaComponent:0.14] : nil);
+        content.imageProperties.maximumSize = CGSizeMake(kTileSide, kTileSide);
+        content.imageProperties.reservedLayoutSize = CGSizeMake(kTileSide, kTileSide);
+        content.imageToTextPadding = 12;
     }
     cell.contentConfiguration = content;
     cell.backgroundColor = SGCardBackground();
     cell.accessoryView = nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    cell.separatorInset = UIEdgeInsetsMake(0, tiled ? SGTileRowInset : 16, 0, 0);
 }
 
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
