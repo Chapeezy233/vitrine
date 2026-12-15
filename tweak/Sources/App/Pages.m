@@ -86,15 +86,21 @@ SGModRow *SGRedesignedUIRow(void) {
 }
 
 // The stored look's own rows, then the font and the app icon, which work under either look on any iOS.
-// Redesigned UI itself leads Mod Settings' main page.
+// The redesign leads with its preview, themes and icons header instead of the intro note and the
+// icon row. Redesigned UI itself leads Mod Settings' main page.
 UIViewController *SGAppearancePage(void) {
+    BOOL redesigned = SGRedesignedUIStored();
     NSMutableArray<SGModRow *> *everywhere = [NSMutableArray arrayWithArray:SGAppFontRows()];
-    SGModRow *icon = SGAppIconRow();
-    if (icon) [everywhere addObject:icon];
-    return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:@[
-        SGSection(nil, SGRedesignedUIStored() ? SGRAppearanceRows() : SGNativeAppearanceRows()),
+    if (!redesigned) {
+        SGModRow *icon = SGAppIconRow();
+        if (icon) [everywhere addObject:icon];
+    }
+    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:@[
+        SGSection(nil, redesigned ? SGRAppearanceRows() : SGNativeAppearanceRows()),
         SGSection(nil, everywhere),
     ] footer:nil];
+    if (redesigned) page.homeHeader = SGRAppearanceHeader();
+    return page;
 }
 
 UIViewController *SGNavbarPage(void) {

@@ -18,5 +18,12 @@ BOOL SGRPlainCheckOn(void);
 // The plain checkmark's view, a template image: Follow the cover (Player/PlayerCoverAccent.x) sets its tint.
 #define SGRPlainCheckIdentifier @"spotifyglass.plainCheck"
 
+// A theme (SGRAppearanceSettings.m): accent, background and font saved together under a name.
+// Background: 0 black, 1 tinted by the accent (SGRNeutralField), 2 the cover's color (the field's own).
+#define SGRKeyThemeName @"spotifyglass.redesign.theme.name"
+#define SGRKeyThemeBackground @"spotifyglass.redesign.theme.background"
+
 @class SGModRow;
 NSArray<SGModRow *> *SGRAppearanceRows(void);   // the accent color, for the Appearance page
+// The Appearance page's header: live preview, theme grid, the make-your-own builder and app icons.
+UIView *SGRAppearanceHeader(void);

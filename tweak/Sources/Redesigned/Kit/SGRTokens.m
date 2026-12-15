@@ -44,6 +44,15 @@ UIColor *SGRAccent(void) {
 }
 
 UIColor *SGRNeutralField(void) {
+    // A tinted theme's field: the accent brought down to a near-black wash of itself. Black and
+    // cover-color themes keep the neutral field; the cover's own color arrives over it either way.
+    if (SGInt(SGRKeyThemeBackground, 0) == 1) {
+        CGFloat r = 0, g = 0, b = 0, a = 1;
+        if ([SGRAccent() getRed:&r green:&g blue:&b alpha:&a]) {
+            CGFloat share = 0.14;
+            return [UIColor colorWithRed:r * share green:g * share blue:b * share alpha:1];
+        }
+    }
     return [UIColor colorWithRed:0x12 / 255.0 green:0x12 / 255.0 blue:0x12 / 255.0 alpha:1];
 }
 
