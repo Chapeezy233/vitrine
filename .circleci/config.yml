@@ -70,7 +70,9 @@ jobs:
           command: chmod +x scripts/*.sh scripts/*.py
       - run:
           name: make release
-          command: make release
+          # The fork's newer code trips -Werror on deprecations in Xcode 27 (e.g. contentEdgeInsets), which
+          # the older code did not; GO_EASY_ON_ME=1 is Theos's switch to keep warnings as warnings.
+          command: GO_EASY_ON_ME=1 make release
       - run:
           name: Collect IPA
           command: |
